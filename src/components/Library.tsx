@@ -22,7 +22,7 @@ const Library: React.FC = () => {
   const [selectedBook, setSelectedBook] = useState<{ id: string; title: string } | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
-  const API_KEY = "AIzaSyBQiCVsEQpPW9JEb3jl2zZKsV_XsHCGwEA"; // Google API Key provided by user
+  const API_KEY = ""; // Google API Key provided by user
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
