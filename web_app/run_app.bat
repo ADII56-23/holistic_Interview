@@ -6,7 +6,7 @@ cd /d "%~dp0backend"
 python -m pip install -r requirements.txt
 
 echo Starting Backend Server...
-start "Backend Server" cmd /k "title Backend Server && cd /d "%~dp0backend" && python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+start "Backend Server" /D "%~dp0backend" cmd /k "title Backend Server && python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
 
 echo Starting Frontend Server...
 cd /d "%~dp0frontend"
@@ -14,7 +14,7 @@ if not exist node_modules (
     echo Installing Frontend Dependencies...
     call npm install
 )
-start "Frontend Server" cmd /k "title Frontend Server && cd /d "%~dp0frontend" && npm run dev"
+start "Frontend Server" /D "%~dp0frontend" cmd /k "title Frontend Server && npm run dev"
 
 timeout /t 3 /nobreak >nul
 start "" "http://localhost:5173"
