@@ -696,7 +696,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
                 <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
                 <p className="text-white font-bold mb-6 max-w-xs">{cameraError}</p>
                 <button
-                  onClick={initCamera}
+                  onClick={() => initCamera()}
                   className="px-6 py-2 bg-white text-slate-900 rounded-xl font-bold hover:bg-slate-100 transition-colors"
                 >
                   Retry Camera

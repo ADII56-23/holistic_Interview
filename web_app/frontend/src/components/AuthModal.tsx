@@ -9,10 +9,79 @@ interface AuthModalProps {
 
 const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) => {
   const [showPassword, setShowPassword] = useState(false);
+  const [isSignIn, setIsSignIn] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleSubmit = async () => {
+    setAuthError('');
+    if (!email.trim() || !password) {
+      onContinue();
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (isSignIn) {
+        const formData = new URLSearchParams();
+        formData.append('username', email.trim());
+        formData.append('password', password);
+        const res = await fetch('http://localhost:8000/api/v1/users/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formData.toString()
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.detail || 'Invalid email or password');
+        }
+        const data = await res.json();
+        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('user_email', email.trim());
+        onContinue();
+      } else {
+        const res = await fetch('http://localhost:8000/api/v1/users/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim(), password })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 400 && data.detail === 'User already exists') {
+            const formData = new URLSearchParams();
+            formData.append('username', email.trim());
+            formData.append('password', password);
+            const loginRes = await fetch('http://localhost:8000/api/v1/users/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: formData.toString()
+            });
+            if (!loginRes.ok) {
+              throw new Error('Account already exists. Please enter the correct password.');
+            }
+            const loginData = await loginRes.json();
+            localStorage.setItem('token', loginData.access_token);
+            localStorage.setItem('user_email', email.trim());
+            onContinue();
+            return;
+          }
+          throw new Error(data.detail || 'Could not create account');
+        }
+        const data = await res.json();
+        localStorage.setItem('token', data.access_token);
+        localStorage.setItem('user_email', email.trim());
+        onContinue();
+      }
+    } catch (err: any) {
+      setAuthError(err.message || 'Authentication failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -32,7 +101,9 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) =>
         </button>
 
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Create your account</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">
+            {isSignIn ? 'Sign in to your account' : 'Create your account'}
+          </h2>
           <p className="text-slate-500 text-sm">Welcome! Please fill in the details to get started.</p>
         </div>
 
@@ -102,15 +173,30 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) =>
           </label>
         </div>
 
+        {authError && (
+          <p className="text-xs font-semibold text-red-600 mb-4 text-center">{authError}</p>
+        )}
+
         <button
-          onClick={onContinue}
-          className="w-full h-12 bg-indigo-600 text-white rounded-xl font-bold text-lg hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-600/20 active:scale-95 transition-all mb-6"
+          onClick={handleSubmit}
+          disabled={loading}
+          className="w-full h-12 bg-indigo-600 text-white rounded-xl font-bold text-lg hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-600/20 active:scale-95 transition-all mb-6 disabled:opacity-60"
         >
-          Continue
+          {loading ? 'Please wait...' : 'Continue'}
         </button>
 
         <p className="text-center text-sm font-medium text-slate-500">
-          Already have an account? <button className="text-indigo-600 font-bold hover:underline">Sign in</button>
+          {isSignIn ? "Don't have an account? " : 'Already have an account? '}
+          <button
+            type="button"
+            onClick={() => {
+              setIsSignIn(!isSignIn);
+              setAuthError('');
+            }}
+            className="text-indigo-600 font-bold hover:underline"
+          >
+            {isSignIn ? 'Create one' : 'Sign in'}
+          </button>
         </p>
 
       </div>

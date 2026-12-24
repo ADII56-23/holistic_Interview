@@ -22,7 +22,7 @@ const Library: React.FC = () => {
   const [selectedBook, setSelectedBook] = useState<{ id: string; title: string } | null>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
-  const API_KEY = ""; // Google API Key provided by user
+  const API_KEY = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY || "";
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -42,8 +42,9 @@ const Library: React.FC = () => {
       }
 
       try {
+        const keyParam = API_KEY ? `&key=${encodeURIComponent(API_KEY)}` : '';
         const response = await axios.get(
-          `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=5&key=${API_KEY}`
+          `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5${keyParam}`
         );
         const items = response.data.items || [];
         const titles = items.map((item: any) => item.volumeInfo.title);
@@ -63,8 +64,9 @@ const Library: React.FC = () => {
     setShowPredictions(false);
     setLoading(true);
     try {
+      const keyParam = API_KEY ? `&key=${encodeURIComponent(API_KEY)}` : '';
       const response = await axios.get(
-        `https://www.googleapis.com/books/v1/volumes?q=${searchQuery}&maxResults=12&key=${API_KEY}`
+        `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(searchQuery)}&maxResults=12${keyParam}`
       );
       const items = response.data.items || [];
       const formattedBooks = items.map((item: any) => ({
