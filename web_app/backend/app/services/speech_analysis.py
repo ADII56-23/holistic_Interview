@@ -5,7 +5,6 @@ import whisper
 import os
 import subprocess
 from typing import Dict, Any
-from moviepy import VideoFileClip
 import imageio_ffmpeg
 
 import shutil

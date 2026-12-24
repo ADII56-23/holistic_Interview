@@ -2,14 +2,15 @@ from fastapi import APIRouter, HTTPException, Body
 from typing import Dict, Any, List
 import os
 from openai import OpenAI
+from app.core.config import settings
 
 router = APIRouter()
 
-# Initialize OpenAI client (works with OpenRouter too if you change base_url)
-client = OpenAI(
-    api_key=os.getenv("OPENAI_API_KEY"),
-    # base_url="https://openrouter.ai/api/v1", # Uncomment for OpenRouter
-)
+def get_openai_client() -> OpenAI:
+    api_key = settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise ValueError("OPENAI_API_KEY is not configured")
+    return OpenAI(api_key=api_key)
 
 SYSTEM_PROMPTS = {
     "Software Engineer": "You are an experienced technical interviewer for a Software Engineer position. Ask about algorithms, system design, and coding practices. Be professional but conversational. Keep responses concise (under 2 sentences) to simulate a phone call. Do not repeat greeting.",
@@ -40,6 +41,7 @@ async def process_interviewer_response(
             messages.extend(history)
             
         # Call LLM
+        client = get_openai_client()
         response = client.chat.completions.create(
             model="gpt-4o-mini", # Cost-effective model
             messages=messages,
