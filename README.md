@@ -1,32 +1,30 @@
 # Holistic Interview Intelligence
 
-An AI-powered mock interview simulator and performance analysis web application combining speech analysis, computer-vision body language tracking, and LLM-based STAR content evaluation.
+An AI-powered mock interview simulator and performance analysis web application combining a React + TypeScript frontend with a FastAPI speech, computer-vision, and LLM analysis backend.
 
 ---
 
 ## Features
 
-- **Interactive Interview Simulation Room**
-  - Browser-based video and audio recording (`MediaRecorder` WebM capture).
-  - Guided onboarding slides, AI interviewer speech output (Web Speech API), and live performance overlay.
-- **Speech & Verbal Analysis** ([`speech_analysis.py`](web_app/backend/app/services/speech_analysis.py))
-  - Extracts audio via `imageio-ffmpeg` and transcribes responses using `openai-whisper`.
-  - Computes speaking rate (WPM), filler-word rate, pause count/duration, pitch variance, and volume stability with `librosa`.
-- **Body Language Analysis** ([`body_language.py`](web_app/backend/app/services/body_language.py))
-  - Uses `mediapipe` Face Mesh & Pose with `opencv-python-headless` to evaluate eye contact, posture, and facial engagement (with fallback scoring if MediaPipe solutions are unavailable).
-- **AI Content, Resume & Coding Support** ([`content_analysis.py`](web_app/backend/app/services/content_analysis.py))
-  - Evaluates answers with the **STAR** method, generates tailored questions from a Job Description and Resume, and scores resume-to-JD match (with fallback responses when no API key is configured).
-  - Backend endpoints for AI coding copilot chat, technical quizzes, subtopics/tutorials, and simulated voice interviewer responses.
-- **Question Bank, Auth & Scheduling Hub**
-  - Filterable practice question library auto-seeded on startup ([`seeder.py`](web_app/backend/app/services/seeder.py)).
-  - JWT-based signup/login (`python-jose` + `passlib[bcrypt]`) backed by SQLite (`SQLAlchemy`).
-  - Scheduling Hub UI for tracking interview pipelines, prep checklists, and debrief notes.
+- **Landing Page & Preparation Hub** ([`LandingPage.tsx`](web_app/frontend/src/components/LandingPage.tsx), [`PreparationHub.tsx`](web_app/frontend/src/components/PreparationHub.tsx))
+  - Central dashboard for choosing interview modes, practice quizzes, study guides, resume tools, and library resources.
+- **Multi-Mode Interview Simulators**
+  - **HireVue-Style Interview** ([`HireVueInterview.tsx`](web_app/frontend/src/components/HireVueInterview.tsx)) & **General Interview** ([`GeneralInterview.tsx`](web_app/frontend/src/components/GeneralInterview.tsx)) with webcam/microphone recording and video upload.
+  - **AI Phone Interview** ([`PhoneInterview.tsx`](web_app/frontend/src/components/PhoneInterview.tsx)) and **Interview Recorder** ([`InterviewRecorder.tsx`](web_app/frontend/src/components/InterviewRecorder.tsx)).
+- **Developer & Career Prep Tools**
+  - **Coding Copilot** ([`CodingCopilot.tsx`](web_app/frontend/src/components/CodingCopilot.tsx)) powered by Monaco Editor and AI chat.
+  - **Resume Builder & JD Match Analyzer** ([`ResumeBuilder.tsx`](web_app/frontend/src/components/ResumeBuilder.tsx), [`ResumeIntegration.tsx`](web_app/frontend/src/components/ResumeIntegration.tsx)).
+  - **Technical Quizzes, Study Guides & Book Library** ([`Quiz.tsx`](web_app/frontend/src/components/Quiz.tsx), [`StudyGuide.tsx`](web_app/frontend/src/components/StudyGuide.tsx), [`Library.tsx`](web_app/frontend/src/components/Library.tsx)).
+- **Speech, Body Language & Content Analysis (FastAPI Backend)**
+  - **Speech Analysis** ([`speech_analysis.py`](web_app/backend/app/services/speech_analysis.py)): Audio extraction via `imageio-ffmpeg`, transcription via `openai-whisper`, and WPM/filler/pause/pitch/volume metrics via `librosa`.
+  - **Body Language Analysis** ([`body_language.py`](web_app/backend/app/services/body_language.py)): Eye contact, posture, and expression scoring using `mediapipe` and `opencv-python-headless` (with fallback scoring).
+  - **Content Evaluation** ([`content_analysis.py`](web_app/backend/app/services/content_analysis.py)): STAR method feedback, JD/resume question generation, quiz generation, and IDE copilot responses via OpenRouter / LangChain (with built-in fallbacks when API keys are omitted).
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** HTML5, Tailwind CSS (CDN), Vanilla JavaScript, Lucide Icons
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Zustand, React Router, Monaco Editor, MediaPipe, Axios, Lucide React
 - **Backend:** FastAPI, Uvicorn, SQLAlchemy (SQLite), Pydantic Settings
 - **Audio & Vision:** OpenAI Whisper, Librosa, MediaPipe, OpenCV (`opencv-python-headless`), `imageio-ffmpeg`
 - **LLM & Auth:** LangChain (`langchain-openai` / OpenRouter), OpenAI SDK, `python-jose`, `passlib[bcrypt]`, `pypdf`
@@ -40,21 +38,25 @@ holistic_Interview/
 ├── .gitignore
 ├── README.md
 └── web_app/
-    ├── run_app.bat                 # Windows quick-start launcher
+    ├── run_app.bat                     # Windows quick-start launcher (backend + frontend)
     ├── backend/
-    │   ├── .env.example            # Environment variable template
-    │   ├── requirements.txt        # Python dependencies
+    │   ├── .env.example                # Environment variable template
+    │   ├── requirements.txt            # Python dependencies
     │   └── app/
-    │       ├── main.py             # FastAPI app entry point & DB initialization
-    │       ├── api/routes/         # analysis, ide, interviews, questions, resumes, users, voice
-    │       ├── core/               # Settings & JWT/password utilities
-    │       ├── models/             # SQLAlchemy models (User, Question, InterviewSession, AnalysisResult)
-    │       ├── schemas/            # Pydantic request/response schemas
-    │       └── services/           # speech_analysis, body_language, content_analysis, seeder
+    │       ├── main.py                 # FastAPI app entry point & DB initialization
+    │       ├── api/routes/             # analysis, ide, interviews, questions, resumes, users, voice
+    │       ├── core/                   # Settings & JWT/password utilities
+    │       ├── models/                 # SQLAlchemy models
+    │       ├── schemas/                # Pydantic request/response schemas
+    │       └── services/               # speech_analysis, body_language, content_analysis, seeder
     └── frontend/
-        ├── index.html              # Main single-page web application
-        ├── css/styles.css          # Custom glassmorphism & animation styles
-        └── js/app.js               # Recording, auth, API calls, and UI state
+        ├── index.html                  # Vite HTML entry
+        ├── package.json                # React/Vite dependencies & scripts
+        ├── vite.config.ts              # Vite configuration
+        ├── public/                     # Static images & SVGs
+        └── src/
+            ├── App.tsx                 # Main React app router/views
+            └── components/             # Interview, Resume, Quiz, Copilot & Library UI
 ```
 
 ---
@@ -64,6 +66,7 @@ holistic_Interview/
 ### Prerequisites
 
 - **Python 3.10+** (recommended: 3.11–3.13 for full `mediapipe` / `whisper` wheel compatibility)
+- **Node.js 18+** and **npm**
 - A modern browser (Chrome/Edge) with camera and microphone permissions enabled
 
 ### Step 1: Configure Environment Variables (Optional for Fallback Mode)
@@ -91,15 +94,16 @@ cd web_app
 ```
 
 This script automatically:
-1. Installs Python packages from `web_app/backend/requirements.txt`.
-2. Opens a new terminal window running the FastAPI backend at `http://localhost:8000`.
-3. Opens `web_app/frontend/index.html` in your default browser.
+1. Installs backend Python dependencies from `web_app/backend/requirements.txt`.
+2. Launches the FastAPI backend server at `http://localhost:8000`.
+3. Installs frontend npm packages (first run) and starts the Vite dev server at `http://localhost:5173`.
+4. Opens `http://localhost:5173` in your browser.
 
 ---
 
 ### Option B: Start Backend & Frontend Manually (Two Terminals)
 
-> **Important:** The frontend calls `http://localhost:8000/api/v1/...`, so **start the backend first** and keep its terminal running while using the website.
+> **Important:** Start the backend **first** and keep its terminal running while using the website.
 
 #### 1. Start the Backend (FastAPI)
 
@@ -114,7 +118,7 @@ python -m venv .venv
 # Windows (CMD):        .venv\Scripts\activate.bat
 # macOS/Linux:          source .venv/bin/activate
 
-# Install dependencies
+# Install Python dependencies
 pip install -r requirements.txt
 
 # Start the API server on port 8000
@@ -125,18 +129,21 @@ Verify the backend is running:
 - Health check: `http://localhost:8000/` (`{"status": "online", ...}`)
 - Interactive API docs (Swagger UI): `http://localhost:8000/docs`
 
-#### 2. Start the Frontend
+#### 2. Start the Frontend (React + Vite)
 
-Open **Terminal 2** and serve the `web_app/frontend` folder over HTTP (recommended so browser camera/microphone permissions work reliably):
+Open **Terminal 2**:
 
 ```bash
 cd web_app/frontend
-python -m http.server 3000
+
+# Install Node dependencies (first time only)
+npm install
+
+# Start the Vite development server
+npm run dev
 ```
 
-Then open **`http://localhost:3000`** in your browser.
-
-*(Alternatively, you can open `web_app/frontend/index.html` directly in your browser.)*
+Then open the local URL printed by Vite (by default **`http://localhost:5173`**) in your browser.
 
 ---
 
