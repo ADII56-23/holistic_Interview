@@ -9,16 +9,16 @@ An AI-powered mock interview simulator and performance analysis web application 
 - **Interactive Interview Simulation Room**
   - Browser-based video and audio recording (`MediaRecorder` WebM capture).
   - Guided onboarding slides, AI interviewer speech output (Web Speech API), and live performance overlay.
-- **Speech & Verbal Analysis** ([`speech_analysis.py`](hack/backend/app/services/speech_analysis.py))
+- **Speech & Verbal Analysis** ([`speech_analysis.py`](web_app/backend/app/services/speech_analysis.py))
   - Extracts audio via `imageio-ffmpeg` and transcribes responses using `openai-whisper`.
   - Computes speaking rate (WPM), filler-word rate, pause count/duration, pitch variance, and volume stability with `librosa`.
-- **Body Language Analysis** ([`body_language.py`](hack/backend/app/services/body_language.py))
+- **Body Language Analysis** ([`body_language.py`](web_app/backend/app/services/body_language.py))
   - Uses `mediapipe` Face Mesh & Pose with `opencv-python-headless` to evaluate eye contact, posture, and facial engagement (with fallback scoring if MediaPipe solutions are unavailable).
-- **AI Content, Resume & Coding Support** ([`content_analysis.py`](hack/backend/app/services/content_analysis.py))
+- **AI Content, Resume & Coding Support** ([`content_analysis.py`](web_app/backend/app/services/content_analysis.py))
   - Evaluates answers with the **STAR** method, generates tailored questions from a Job Description and Resume, and scores resume-to-JD match (with fallback responses when no API key is configured).
   - Backend endpoints for AI coding copilot chat, technical quizzes, subtopics/tutorials, and simulated voice interviewer responses.
 - **Question Bank, Auth & Scheduling Hub**
-  - Filterable practice question library auto-seeded on startup ([`seeder.py`](hack/backend/app/services/seeder.py)).
+  - Filterable practice question library auto-seeded on startup ([`seeder.py`](web_app/backend/app/services/seeder.py)).
   - JWT-based signup/login (`python-jose` + `passlib[bcrypt]`) backed by SQLite (`SQLAlchemy`).
   - Scheduling Hub UI for tracking interview pipelines, prep checklists, and debrief notes.
 
@@ -39,7 +39,7 @@ An AI-powered mock interview simulator and performance analysis web application 
 holistic_Interview/
 ├── .gitignore
 ├── README.md
-└── hack/
+└── web_app/
     ├── run_app.bat                 # Windows quick-start launcher
     ├── backend/
     │   ├── .env.example            # Environment variable template
@@ -59,16 +59,16 @@ holistic_Interview/
 
 ---
 
-## Getting Started
+## How to Start Backend & Frontend
 
 ### Prerequisites
 
 - **Python 3.10+** (recommended: 3.11–3.13 for full `mediapipe` / `whisper` wheel compatibility)
-- A modern browser with camera and microphone permissions enabled
+- A modern browser (Chrome/Edge) with camera and microphone permissions enabled
 
-### 1. Configure Environment Variables
+### Step 1: Configure Environment Variables (Optional for Fallback Mode)
 
-Copy `hack/backend/.env.example` to `hack/backend/.env` and fill in your API keys as needed:
+Copy `web_app/backend/.env.example` to `web_app/backend/.env` and add your API keys:
 
 ```env
 OPENAI_API_KEY=
@@ -77,38 +77,66 @@ GEMINI_API_KEY=
 SECRET_KEY=change-me-in-production
 ```
 
-> **Note:** The backend includes mock/heuristic fallbacks for LLM content evaluation when `OPENROUTER_API_KEY` is omitted, while `OPENAI_API_KEY` is used by `/api/v1/voice/chat-response`.
+> **Note:** The backend includes built-in fallback responses when `OPENROUTER_API_KEY` is left empty. `OPENAI_API_KEY` is used by `/api/v1/voice/chat-response`.
 
-### 2. Run on Windows (Quick Start)
+---
 
-Double-click or execute from `hack/`:
+### Option A: Quick Start on Windows (Starts Both Backend & Frontend)
+
+Run [`web_app/run_app.bat`](web_app/run_app.bat) from PowerShell/Command Prompt or by double-clicking it:
 
 ```powershell
-cd hack
+cd web_app
 .\run_app.bat
 ```
 
-This installs backend dependencies, launches the FastAPI server at `http://localhost:8000`, and opens `hack/frontend/index.html` in your browser.
+This script automatically:
+1. Installs Python packages from `web_app/backend/requirements.txt`.
+2. Opens a new terminal window running the FastAPI backend at `http://localhost:8000`.
+3. Opens `web_app/frontend/index.html` in your default browser.
 
-### 3. Manual Setup (Cross-Platform)
+---
 
-**Start the Backend:**
+### Option B: Start Backend & Frontend Manually (Two Terminals)
+
+> **Important:** The frontend calls `http://localhost:8000/api/v1/...`, so **start the backend first** and keep its terminal running while using the website.
+
+#### 1. Start the Backend (FastAPI)
+
+Open **Terminal 1**:
 
 ```bash
-cd hack/backend
+cd web_app/backend
+
+# Create and activate a virtual environment (recommended)
 python -m venv .venv
-# Activate virtual environment:
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+# Windows (PowerShell): .\.venv\Scripts\Activate.ps1
+# Windows (CMD):        .venv\Scripts\activate.bat
+# macOS/Linux:          source .venv/bin/activate
+
+# Install dependencies
 pip install -r requirements.txt
+
+# Start the API server on port 8000
 python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-**Open the Frontend:**
+Verify the backend is running:
+- Health check: `http://localhost:8000/` (`{"status": "online", ...}`)
+- Interactive API docs (Swagger UI): `http://localhost:8000/docs`
 
-Open `hack/frontend/index.html` directly in your browser, or serve the `hack/frontend/` directory with any static server (e.g. `python -m http.server 3000` inside `hack/frontend`).
+#### 2. Start the Frontend
 
-Interactive API documentation is available at `http://localhost:8000/docs` while the backend is running.
+Open **Terminal 2** and serve the `web_app/frontend` folder over HTTP (recommended so browser camera/microphone permissions work reliably):
+
+```bash
+cd web_app/frontend
+python -m http.server 3000
+```
+
+Then open **`http://localhost:3000`** in your browser.
+
+*(Alternatively, you can open `web_app/frontend/index.html` directly in your browser.)*
 
 ---
 
