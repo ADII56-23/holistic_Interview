@@ -15,7 +15,6 @@ import {
   Book,
   File,
   Edit3,
-  LogOut,
   Menu,
   X
 } from 'lucide-react'
@@ -34,8 +33,10 @@ import ResumeIntegration from './components/ResumeIntegration'
 import HireVueInterview from './components/HireVueInterview'
 import AuthModal from './components/AuthModal'
 import SignUpPage from './components/SignUpPage'
+import ProfilePage, { type CandidateProfile } from './components/ProfilePage'
+import AvatarBadge from './components/AvatarBadge'
 
-type View = 'landing' | 'signup' | 'preparation_hub' | 'preparation' | 'interview' | 'quiz' | 'general_interview' | 'hirevue_interview' | 'phone_interview' | 'library' | 'coding_copilot' | 'resume_builder' | 'role_selection' | 'resume_integration';
+type View = 'landing' | 'signup' | 'profile' | 'preparation_hub' | 'preparation' | 'interview' | 'quiz' | 'general_interview' | 'hirevue_interview' | 'phone_interview' | 'library' | 'coding_copilot' | 'resume_builder' | 'role_selection' | 'resume_integration';
 
 function App() {
   const [view, setView] = useState<View>('landing');
@@ -44,7 +45,7 @@ function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [userEmail, setUserEmail] = useState<string | null>(() => localStorage.getItem('user_email'));
-  const [userProfile, setUserProfile] = useState<{ full_name?: string; email?: string; target_role?: string } | null>(() => {
+  const [userProfile, setUserProfile] = useState<CandidateProfile | null>(() => {
     try {
       const raw = localStorage.getItem('user_profile');
       return raw ? JSON.parse(raw) : null;
@@ -52,15 +53,36 @@ function App() {
       return null;
     }
   });
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Check for standalone view on load
+  // Check for standalone view on load and sync profile if logged in
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const viewParam = params.get('view');
     if (viewParam === 'phone') {
       setView('phone_interview');
+    }
+
+    const token = localStorage.getItem('token');
+    if (token) {
+      fetch('http://localhost:8000/api/v1/users/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) {
+            setUserProfile(data);
+            setUserEmail(data.email);
+            localStorage.setItem('user_profile', JSON.stringify(data));
+            localStorage.setItem('user_email', data.email);
+            if (data.target_role) {
+              setInterviewRole(data.target_role);
+            }
+          }
+        })
+        .catch(() => {
+          // Keep locally cached profile if offline
+        });
     }
   }, []);
 
@@ -102,13 +124,21 @@ function App() {
     setView('preparation_hub');
   };
 
-  const handleSignUpSuccess = (user: { email: string; full_name?: string; target_role?: string }) => {
+  const handleSignUpSuccess = (user: { email: string; full_name?: string; target_role?: string; avatar?: string }) => {
     setUserEmail(user.email);
-    setUserProfile(user);
+    setUserProfile((prev) => ({ ...(prev || {}), ...user }));
     if (user.target_role) {
       setInterviewRole(user.target_role);
     }
     setView('preparation_hub');
+  };
+
+  const handleProfileUpdated = (updated: CandidateProfile) => {
+    setUserProfile(updated);
+    setUserEmail(updated.email);
+    if (updated.target_role) {
+      setInterviewRole(updated.target_role);
+    }
   };
 
   const handleLogout = () => {
@@ -117,19 +147,8 @@ function App() {
     localStorage.removeItem('user_profile');
     setUserEmail(null);
     setUserProfile(null);
-    setShowProfileMenu(false);
+    setMobileMenuOpen(false);
     setView('landing');
-  };
-
-  const getUserInitials = () => {
-    const name = userProfile?.full_name?.trim();
-    if (name) {
-      const parts = name.split(/\s+/);
-      return parts.length > 1
-        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
-        : name.slice(0, 2).toUpperCase();
-    }
-    return (userEmail || 'U').slice(0, 2).toUpperCase();
   };
 
   const proceedToInterview = (type: string) => {
@@ -401,56 +420,18 @@ function App() {
 
             <div className="flex items-center gap-2 sm:gap-4">
               {userEmail ? (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowProfileMenu((prev) => !prev)}
-                    className="flex items-center gap-2 p-1 pr-2 sm:pr-3 rounded-full bg-slate-100 hover:bg-slate-200/70 transition-colors"
-                    title={userProfile?.full_name || userEmail}
-                  >
-                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shadow-sm">
-                      {getUserInitials()}
-                    </div>
-                    <span className="hidden sm:inline text-sm font-semibold text-slate-800 max-w-[140px] truncate">
-                      {userProfile?.full_name || userEmail}
-                    </span>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
-                  </button>
-
-                  {showProfileMenu && (
-                    <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50">
-                      <div className="px-3 py-2.5 border-b border-slate-100">
-                        <div className="text-sm font-bold text-slate-900 truncate">
-                          {userProfile?.full_name || 'Candidate'}
-                        </div>
-                        <div className="text-xs text-slate-500 truncate">{userEmail}</div>
-                        {userProfile?.target_role && (
-                          <div className="text-[11px] font-semibold text-indigo-600 mt-1 truncate">
-                            {userProfile.target_role}
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowProfileMenu(false);
-                          setView('preparation_hub');
-                        }}
-                        className="w-full text-left px-3 py-2 mt-1 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                      >
-                        Preparation Hub
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        Sign Out
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setView('profile');
+                  }}
+                  className="rounded-full p-0.5 ring-2 ring-slate-200 hover:ring-indigo-500 transition-all active:scale-95"
+                  aria-label="Open profile"
+                  title="Profile"
+                >
+                  <AvatarBadge avatarId={userProfile?.avatar} size="sm" />
+                </button>
               ) : (
                 <>
                   <button
@@ -552,6 +533,16 @@ function App() {
             onBack={() => setView('landing')}
             onSuccess={handleSignUpSuccess}
             onSwitchToSignIn={openSignIn}
+          />
+        )}
+
+        {view === 'profile' && userEmail && (
+          <ProfilePage
+            profile={userProfile || { email: userEmail }}
+            onBack={() => setView('landing')}
+            onOpenHub={() => setView('preparation_hub')}
+            onProfileUpdated={handleProfileUpdated}
+            onSignOut={handleLogout}
           />
         )}
 

@@ -13,10 +13,11 @@ import {
   Lock,
   CheckCircle2,
 } from 'lucide-react';
+import AvatarBadge, { AVATAR_PRESETS } from './AvatarBadge';
 
 interface SignUpPageProps {
   onBack: () => void;
-  onSuccess: (user: { email: string; full_name?: string; target_role?: string }) => void;
+  onSuccess: (user: { email: string; full_name?: string; target_role?: string; avatar?: string }) => void;
   onSwitchToSignIn: () => void;
 }
 
@@ -48,6 +49,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
   const [experienceLevel, setExperienceLevel] = useState('0-2 Years');
   const [skills, setSkills] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [avatar, setAvatar] = useState('avatar-1');
   const [agreedTerms, setAgreedTerms] = useState(true);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -95,6 +97,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
           experience_level: experienceLevel,
           linkedin_url: linkedinUrl.trim() || null,
           skills: skills.trim() || null,
+          avatar,
         }),
       });
 
@@ -113,6 +116,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
         email: email.trim(),
         full_name: fullName.trim(),
         target_role: resolvedRole,
+        avatar,
       });
     } catch (err: any) {
       setError(err.message || 'Sign up failed. Please check that the backend is running.');
@@ -179,6 +183,27 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
             <div>
               <h2 className="text-2xl font-bold text-slate-900">Account & Career Information</h2>
               <p className="text-sm text-slate-500 mt-1">Fill in your details below to personalize your prep workspace.</p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-700 ml-1">Choose Profile Avatar</label>
+              <div className="flex flex-wrap gap-2.5">
+                {AVATAR_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setAvatar(preset.id)}
+                    className={`p-1 rounded-full border-2 transition-all ${
+                      avatar === preset.id
+                        ? 'border-indigo-600 scale-105 shadow-md'
+                        : 'border-transparent hover:border-slate-300'
+                    }`}
+                    title={preset.label}
+                  >
+                    <AvatarBadge avatarId={preset.id} size="md" />
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-5">

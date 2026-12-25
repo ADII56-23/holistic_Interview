@@ -32,6 +32,7 @@ class User(Base):
     experience_level = Column(String, nullable=True)
     linkedin_url = Column(String, nullable=True)
     skills = Column(String, nullable=True)
+    avatar = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     interviews = relationship("InterviewSession", back_populates="user")
@@ -43,7 +44,7 @@ def ensure_user_profile_columns():
     if "users" not in inspector.get_table_names():
         return
     existing = {col["name"] for col in inspector.get_columns("users")}
-    new_cols = ["full_name", "phone", "target_role", "experience_level", "linkedin_url", "skills"]
+    new_cols = ["full_name", "phone", "target_role", "experience_level", "linkedin_url", "skills", "avatar"]
     with engine.begin() as conn:
         for col in new_cols:
             if col not in existing:

@@ -22,6 +22,17 @@ class UserCreate(BaseModel):
     experience_level: Optional[str] = None
     linkedin_url: Optional[str] = None
     skills: Optional[str] = None
+    avatar: Optional[str] = None
+
+
+class UserUpdate(BaseModel):
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    target_role: Optional[str] = None
+    experience_level: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    skills: Optional[str] = None
+    avatar: Optional[str] = None
 
 
 class UserProfile(BaseModel):
@@ -33,6 +44,7 @@ class UserProfile(BaseModel):
     experience_level: Optional[str] = None
     linkedin_url: Optional[str] = None
     skills: Optional[str] = None
+    avatar: Optional[str] = None
 
 
 class Token(BaseModel):
@@ -51,6 +63,7 @@ def _serialize_user(user: User) -> UserProfile:
         experience_level=user.experience_level,
         linkedin_url=user.linkedin_url,
         skills=user.skills,
+        avatar=user.avatar,
     )
 
 
@@ -84,6 +97,7 @@ def signup(user_in: UserCreate, db: Session = Depends(get_db)):
         experience_level=user_in.experience_level,
         linkedin_url=user_in.linkedin_url,
         skills=user_in.skills,
+        avatar=user_in.avatar or "avatar-1",
     )
     db.add(new_user)
     db.commit()
@@ -113,4 +127,19 @@ def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = 
 
 @router.get("/me", response_model=UserProfile)
 def read_user_me(current_user: User = Depends(get_current_user)):
+    return _serialize_user(current_user)
+
+
+@router.put("/me", response_model=UserProfile)
+def update_user_me(
+    user_in: UserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    update_data = user_in.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(current_user, field, value)
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
     return _serialize_user(current_user)
