@@ -3,10 +3,13 @@ import json
 import os
 import shutil
 import uuid
-from app.services.speech_analysis import speech_analyzer
-from app.services.body_language import body_language_analyzer
-from app.services.content_analysis import content_analyzer
+from typing import Any, Dict, List
+
 from app.core.config import settings
+from app.services.body_language import body_language_analyzer
+from app.services.confidence_inference import ConfidenceAnalyzer
+from app.services.content_analysis import content_analyzer
+from app.services.speech_analysis import speech_analyzer
 
 router = APIRouter()
 
@@ -16,9 +19,11 @@ async def analyze_video(
     role: str = Form("Software Engineer"),
     file: UploadFile = File(...),
     transcripts: str = Form(None),  # JSON string of List[Dict[str, str]]
+    live_metrics: str = Form(None),  # Optional JSON string from live frontend tracking
 ):
     """
-    Uploads an interview video and runs full verbal/non-verbal analysis.
+    Uploads an interview video and runs speech, body language,
+    explainable confidence inference, and STAR content analysis.
     """
     file_id = str(uuid.uuid4())
     temp_dir = os.path.join(settings.UPLOAD_DIR, "temp")
@@ -31,27 +36,64 @@ async def analyze_video(
         with open(video_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        # 1. Run Speech Analysis (graceful fallback if recording is empty/silent)
+        parsed_transcripts: List[Dict[str, str]] = []
+        if transcripts:
+            try:
+                parsed = json.loads(transcripts)
+                if isinstance(parsed, list):
+                    parsed_transcripts = parsed
+            except Exception:
+                pass
+
+        parsed_live: Dict[str, Any] = {}
+        if live_metrics:
+            try:
+                live = json.loads(live_metrics)
+                if isinstance(live, dict):
+                    parsed_live = live
+            except Exception:
+                pass
+
+        fallback_text = " ".join(
+            (t.get("answer") or "").strip()
+            for t in parsed_transcripts
+            if (t.get("answer") or "").strip() not in ("", "(No speech detected)", "(No verbal response captured)")
+        ).strip()
+
+        # 1. Run Speech Analysis (Whisper + VerbalAnalyzer)
         try:
             if os.path.getsize(video_path) > 0:
-                speech_results = speech_analyzer.run_full_analysis(video_path)
+                speech_results = speech_analyzer.run_full_analysis(video_path, fallback_transcript=fallback_text)
             else:
                 raise ValueError("Uploaded video is empty")
         except Exception as e:
             print(f"Speech analysis fallback: {e}")
+            words = len(fallback_text.split())
+            est_wpm = int(parsed_live.get("wpm") or (125 if words > 10 else 0))
+            clarity = float(parsed_live.get("clarity") or (78 if words > 10 else 65))
             speech_results = {
-                "transcript": "",
-                "speech_rate_wpm": 130,
-                "filler_rate_pct": 3.0,
-                "average_pause_sec": 0.8,
+                "transcript": fallback_text,
+                "speech_rate_wpm": est_wpm,
+                "filler_rate_pct": 2.5,
+                "average_pause_sec": 0.7,
                 "pause_count": 2,
-                "pitch_variance": 25.0,
-                "volume_stability": 0.02,
-                "speech_score": 78,
+                "pitch_variance": 24.0,
+                "volume_stability": clarity,
+                "clarity_score": clarity,
+                "speech_score": round(clarity, 1),
+                "verbal_metrics": {
+                    "volume_stability_score": clarity,
+                    "tone_modulation_score": 72.0,
+                    "pitch_monotony_score": 45.0,
+                    "clarity_score": clarity,
+                    "filler_rate_per_minute": 1.5,
+                    "long_pause_count": 1,
+                    "speech_rate_wpm": est_wpm or 125,
+                },
                 "status": "fallback",
             }
 
-        # 2. Run Body Language Analysis (graceful fallback if video cannot be decoded)
+        # 2. Run Body Language Analysis (MediaPipe / OpenCV)
         try:
             if os.path.getsize(video_path) > 0:
                 body_results = body_language_analyzer.analyze_video(video_path)
@@ -59,34 +101,53 @@ async def analyze_video(
                 raise ValueError("Uploaded video is empty")
         except Exception as e:
             print(f"Body language analysis fallback: {e}")
+            eye_val = float(parsed_live.get("eyeContact") or 76)
+            posture_val = float(parsed_live.get("posture") or 80)
             body_results = {
-                "overall_score": 80,
-                "eye_contact": {"score": 78, "percentage": 72},
-                "posture": {"score": 82, "status": "Good", "feedback": ["Maintain upright posture."]},
-                "expressions": {"score": 80, "status": "Professional"},
+                "overall_score": int(round((eye_val + posture_val) / 2)),
+                "eye_contact": {"score": int(round(eye_val)), "percentage": round(eye_val, 1)},
+                "posture": {"score": int(round(posture_val)), "status": "Good" if posture_val >= 75 else "Fair", "feedback": ["Maintain upright posture."]},
+                "expressions": {"score": 78, "status": "Professional"},
+                "nonverbal_metrics": {
+                    "eye_contact_percentage": eye_val,
+                    "gaze_stability_score": eye_val,
+                    "avg_gaze_duration": 2.1,
+                    "posture_score": posture_val,
+                    "shoulder_alignment_score": posture_val,
+                    "head_tilt_avg": 5.0,
+                    "forward_lean_percentage": 12.0,
+                    "facial_engagement_score": 78.0,
+                    "smile_frequency": 2,
+                },
                 "status": "fallback",
             }
+
+        # 3. Explainable Confidence Inference (from confidence_inference.py)
+        verbal_metrics = speech_results.get("verbal_metrics") or {}
+        nonverbal_metrics = body_results.get("nonverbal_metrics") or {}
+        confidence_breakdown = None
+        try:
+            conf_engine = ConfidenceAnalyzer(
+                verbal_metrics=verbal_metrics,
+                nonverbal_metrics=nonverbal_metrics,
+            )
+            confidence_breakdown = conf_engine.infer_confidence().to_dict()
+        except Exception as e:
+            print(f"Confidence inference warning: {e}")
 
         combined_metrics = {
             "verbal": speech_results,
             "non_verbal": body_results,
+            "confidence_inference": confidence_breakdown,
+            "live_metrics": parsed_live,
         }
 
-        # 3. Use provided transcripts if available, otherwise use Whisper output
-        final_transcripts = []
-        if transcripts:
-            try:
-                parsed = json.loads(transcripts)
-                if isinstance(parsed, list) and parsed:
-                    final_transcripts = parsed
-            except Exception:
-                pass
-
+        final_transcripts = parsed_transcripts
         if not final_transcripts:
             captured = speech_results.get("transcript") or "(No verbal response captured)"
             final_transcripts = [{"question": "Captured Answer", "answer": captured}]
 
-        # 4. Generate AI Feedback
+        # 4. Generate AI / Heuristic Feedback
         final_feedback = await content_analyzer.generate_interview_feedback(
             role=role,
             transcripts=final_transcripts,
