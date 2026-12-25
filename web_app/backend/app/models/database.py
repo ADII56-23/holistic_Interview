@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, ForeignKey, JSON
+from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, ForeignKey, JSON, inspect, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
@@ -26,9 +26,28 @@ class User(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     email = Column(String, unique=True, index=True)
     password_hash = Column(String)
+    full_name = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+    target_role = Column(String, nullable=True)
+    experience_level = Column(String, nullable=True)
+    linkedin_url = Column(String, nullable=True)
+    skills = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     
     interviews = relationship("InterviewSession", back_populates="user")
+
+
+def ensure_user_profile_columns():
+    """Adds profile columns to existing SQLite users tables if missing."""
+    inspector = inspect(engine)
+    if "users" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("users")}
+    new_cols = ["full_name", "phone", "target_role", "experience_level", "linkedin_url", "skills"]
+    with engine.begin() as conn:
+        for col in new_cols:
+            if col not in existing:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN {col} VARCHAR"))
 
 class Question(Base):
     __tablename__ = "questions"

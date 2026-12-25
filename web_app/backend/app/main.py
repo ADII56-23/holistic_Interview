@@ -1,11 +1,12 @@
 from fastapi import FastAPI 
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.models.database import engine, Base, SessionLocal
+from app.models.database import engine, Base, SessionLocal, ensure_user_profile_columns
 from app.services.seeder import seed_questions
 
-# Create tables
+# Create tables & migrate new user profile columns
 Base.metadata.create_all(bind=engine)
+ensure_user_profile_columns()
 
 app = FastAPI(
     title="Holistic Interview Intelligence API",

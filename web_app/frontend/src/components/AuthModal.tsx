@@ -6,9 +6,10 @@ interface AuthModalProps {
   initialMode?: 'signup' | 'signin';
   onClose: () => void;
   onContinue: (email?: string) => void;
+  onOpenSignUpPage?: () => void;
 }
 
-const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', onClose, onContinue }) => {
+const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', onClose, onContinue, onOpenSignUpPage }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSignIn, setIsSignIn] = useState(initialMode === 'signin');
   const [email, setEmail] = useState('');
@@ -202,12 +203,17 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
           <button
             type="button"
             onClick={() => {
-              setIsSignIn(!isSignIn);
-              setAuthError('');
+              if (isSignIn && onOpenSignUpPage) {
+                onClose();
+                onOpenSignUpPage();
+              } else {
+                setIsSignIn(!isSignIn);
+                setAuthError('');
+              }
             }}
             className="text-indigo-600 font-bold hover:underline"
           >
-            {isSignIn ? 'Create one' : 'Sign in'}
+            {isSignIn ? 'Sign up' : 'Sign in'}
           </button>
         </p>
 

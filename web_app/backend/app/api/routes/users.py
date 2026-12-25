@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from datetime import timedelta
+from typing import Optional
 from jose import jwt, JWTError
 from pydantic import BaseModel, EmailStr
 
@@ -12,13 +12,47 @@ from app.core.config import settings
 router = APIRouter()
 reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/users/login")
 
+
 class UserCreate(BaseModel):
     email: EmailStr
     password: str
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    target_role: Optional[str] = None
+    experience_level: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    skills: Optional[str] = None
+
+
+class UserProfile(BaseModel):
+    id: str
+    email: str
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    target_role: Optional[str] = None
+    experience_level: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    skills: Optional[str] = None
+
 
 class Token(BaseModel):
     access_token: str
     token_type: str
+    user: Optional[UserProfile] = None
+
+
+def _serialize_user(user: User) -> UserProfile:
+    return UserProfile(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        phone=user.phone,
+        target_role=user.target_role,
+        experience_level=user.experience_level,
+        linkedin_url=user.linkedin_url,
+        skills=user.skills,
+    )
+
 
 def get_current_user(db: Session = Depends(get_db), token: str = Depends(reusable_oauth2)) -> User:
     try:
@@ -28,38 +62,55 @@ def get_current_user(db: Session = Depends(get_db), token: str = Depends(reusabl
             raise HTTPException(status_code=403, detail="Could not validate credentials")
     except JWTError:
         raise HTTPException(status_code=403, detail="Could not validate credentials")
-    
+
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     return user
+
 
 @router.post("/signup", response_model=Token)
 def signup(user_in: UserCreate, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == user_in.email).first()
     if user:
         raise HTTPException(status_code=400, detail="User already exists")
-    
+
     new_user = User(
         email=user_in.email,
-        password_hash=get_password_hash(user_in.password)
+        password_hash=get_password_hash(user_in.password),
+        full_name=user_in.full_name,
+        phone=user_in.phone,
+        target_role=user_in.target_role,
+        experience_level=user_in.experience_level,
+        linkedin_url=user_in.linkedin_url,
+        skills=user_in.skills,
     )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
-    
+
     access_token = create_access_token(subject=new_user.id)
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": _serialize_user(new_user),
+    }
+
 
 @router.post("/login", response_model=Token)
 def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()):
     user = db.query(User).filter(User.email == form_data.username).first()
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(status_code=400, detail="Incorrect email or password")
-    
-    access_token = create_access_token(subject=user.id)
-    return {"access_token": access_token, "token_type": "bearer"}
 
-@router.get("/me")
+    access_token = create_access_token(subject=user.id)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": _serialize_user(user),
+    }
+
+
+@router.get("/me", response_model=UserProfile)
 def read_user_me(current_user: User = Depends(get_current_user)):
-    return {"email": current_user.email, "id": current_user.id}
+    return _serialize_user(current_user)

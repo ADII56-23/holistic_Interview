@@ -30,8 +30,9 @@ import RoleSelection from './components/RoleSelection'
 import ResumeIntegration from './components/ResumeIntegration'
 import HireVueInterview from './components/HireVueInterview'
 import AuthModal from './components/AuthModal'
+import SignUpPage from './components/SignUpPage'
 
-type View = 'landing' | 'preparation_hub' | 'preparation' | 'interview' | 'quiz' | 'general_interview' | 'hirevue_interview' | 'phone_interview' | 'library' | 'coding_copilot' | 'resume_builder' | 'role_selection' | 'resume_integration';
+type View = 'landing' | 'signup' | 'preparation_hub' | 'preparation' | 'interview' | 'quiz' | 'general_interview' | 'hirevue_interview' | 'phone_interview' | 'library' | 'coding_copilot' | 'resume_builder' | 'role_selection' | 'resume_integration';
 
 function App() {
   const [view, setView] = useState<View>('landing');
@@ -55,13 +56,17 @@ function App() {
       setView('preparation_hub');
       return;
     }
-    setAuthMode('signup');
-    setShowAuthModal(true);
+    setView('signup');
   };
 
   const openSignIn = () => {
     setAuthMode('signin');
     setShowAuthModal(true);
+  };
+
+  const openSignUp = () => {
+    setShowAuthModal(false);
+    setView('signup');
   };
 
   const handleAuthContinue = (email?: string) => {
@@ -72,9 +77,18 @@ function App() {
     setView('preparation_hub');
   };
 
+  const handleSignUpSuccess = (user: { email: string; full_name?: string; target_role?: string }) => {
+    setUserEmail(user.email);
+    if (user.target_role) {
+      setInterviewRole(user.target_role);
+    }
+    setView('preparation_hub');
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user_email');
+    localStorage.removeItem('user_profile');
     setUserEmail(null);
     setView('landing');
   };
@@ -114,6 +128,7 @@ function App() {
         initialMode={authMode}
         onClose={() => setShowAuthModal(false)}
         onContinue={handleAuthContinue}
+        onOpenSignUpPage={openSignUp}
       />
 
       {view !== 'coding_copilot' && (
@@ -357,12 +372,20 @@ function App() {
                   </button>
                 </>
               ) : (
-                <button
-                  onClick={openSignIn}
-                  className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
-                >
-                  Sign In
-                </button>
+                <>
+                  <button
+                    onClick={openSignIn}
+                    className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    onClick={openSignUp}
+                    className="px-4 py-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors"
+                  >
+                    Sign Up
+                  </button>
+                </>
               )}
               <button
                 onClick={startInterview}
@@ -378,6 +401,14 @@ function App() {
       <main>
         {view === 'landing' && (
           <LandingPage onStart={startInterview} />
+        )}
+
+        {view === 'signup' && (
+          <SignUpPage
+            onBack={() => setView('landing')}
+            onSuccess={handleSignUpSuccess}
+            onSwitchToSignIn={openSignIn}
+          />
         )}
 
         {view === 'preparation_hub' && (
