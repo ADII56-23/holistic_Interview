@@ -57,12 +57,29 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row animate-fade-in relative">
-      {/* Mobile Header */}
-      <div className="lg:hidden bg-white border-b border-slate-200 p-4 flex items-center gap-4 sticky top-0 z-50">
-        <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
-          <ArrowLeft className="w-5 h-5 text-slate-600" />
-        </button>
-        <h1 className="font-bold text-slate-900 truncate">{data.title}</h1>
+      {/* Mobile Header & Topic Selector */}
+      <div className="lg:hidden bg-white border-b border-slate-200 p-4 sticky top-0 z-40 space-y-3">
+        <div className="flex items-center gap-3">
+          <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+            <ArrowLeft className="w-5 h-5 text-slate-600" />
+          </button>
+          <h1 className="font-bold text-slate-900 truncate">{data.title}</h1>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {data.topics.map((topic, idx) => (
+            <button
+              key={idx}
+              onClick={() => setActiveTopicIdx(idx)}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                activeTopicIdx === idx
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {idx + 1}. {topic.title}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Sidebar */}
@@ -115,11 +132,11 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto h-screen p-6 lg:p-12 scroll-smooth">
+      <main className="flex-1 overflow-y-auto lg:h-screen p-4 sm:p-6 lg:p-12 scroll-smooth">
         <div className="max-w-4xl mx-auto">
           {/* Page Header */}
           <div className="mb-12">
-            <nav className="flex items-center gap-2 text-xs font-bold text-slate-400 mb-6">
+            <nav className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-400 mb-6">
               <span>Library</span>
               <ChevronRight className="w-3 h-3" />
               <span>{language}</span>
@@ -127,7 +144,7 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
               <span className="text-slate-900">{data.topics[activeTopicIdx].title}</span>
             </nav>
 
-            <h1 className="text-4xl lg:text-6xl font-black text-slate-900 mb-8 tracking-tight">
+            <h1 className="text-2xl sm:text-4xl lg:text-6xl font-black text-slate-900 mb-6 sm:mb-8 tracking-tight">
               {data.title}
             </h1>
 

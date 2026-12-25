@@ -7,12 +7,12 @@ interface LandingPageProps {
 
 const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
   return (
-    <div className="animate-fade-in relative z-10 bg-white text-slate-900">
+    <div className="animate-fade-in relative z-10 bg-white text-slate-900 overflow-x-hidden">
       {/* Hero Section */}
-      <div className="max-w-7xl mx-auto px-6 pt-16 pb-24 lg:flex lg:items-center lg:gap-12">
-        <div className="lg:w-[45%] space-y-8">
-          <p className="text-blue-400 font-bold tracking-tight text-lg">#AI Career Tool </p>
-          <h1 className="text-5xl md:text-[50px] font-bold leading-[1.1] text-slate-900">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24 lg:flex lg:items-center lg:gap-12">
+        <div className="lg:w-[45%] space-y-6 sm:space-y-8">
+          <p className="text-blue-400 font-bold tracking-tight text-base sm:text-lg">#AI Career Tool </p>
+          <h1 className="text-3xl sm:text-5xl md:text-[50px] font-bold leading-[1.15] sm:leading-[1.1] text-slate-900">
             An AI Interview that automates entire job hunt.
           </h1>
           <p className="text-lg text-slate-550 font-medium leading-relaxed max-w-lg">
@@ -132,25 +132,25 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {/* Main Card */}
-              <div className="lg:col-span-1 bg-slate-50/50 rounded-[2.5rem] p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
+              <div className="lg:col-span-1 bg-slate-50/50 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
                 <div className="space-y-6">
-                  <p className="text-3xl font-bold text-slate-700 leading-[1.3]">
+                  <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-700 leading-[1.3]">
                     "We partner with <span className="text-slate-900">FirstInterview</span> because they are the most seamless CV polishing tool in the market empowered by AI"
                   </p>
                   <a href="#" className="inline-block text-blue-500 font-bold hover:underline">Read more</a>
                 </div>
-                <div className="mt-12 flex items-center gap-4">
+                <div className="mt-8 sm:mt-12 flex items-center gap-4">
                   <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=CUHK" alt="CUHK" className="w-12 h-12 rounded-full border-2 border-white shadow-sm" />
                   <span className="font-bold text-slate-900">CUHK MBA Programme</span>
                 </div>
               </div>
 
               {/* Sarah's Card */}
-              <div className="bg-slate-50/50 rounded-[2.5rem] p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
-                <p className="text-lg font-medium text-slate-600 leading-relaxed italic">
+              <div className="bg-slate-50/50 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
+                <p className="text-base sm:text-lg font-medium text-slate-600 leading-relaxed italic">
                   "Tried chatgpt for weeks and got zero interviews... FirstInterview got me 3 callbacks in the first month?? actually sounds like me and takes 2 mins. worth every $$"
                 </p>
-                <div className="mt-12 flex items-center gap-4">
+                <div className="mt-8 sm:mt-12 flex items-center gap-4">
                   <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Sarah" alt="Sarah" className="w-12 h-12 rounded-full border-2 border-white shadow-sm" />
                   <div>
                     <h4 className="font-bold text-slate-900">Sarah</h4>
@@ -160,11 +160,11 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
               </div>
 
               {/* Michael's Card */}
-              <div className="bg-slate-50/50 rounded-[2.5rem] p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
-                <p className="text-lg font-medium text-slate-600 leading-relaxed italic">
+              <div className="bg-slate-50/50 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
+                <p className="text-base sm:text-lg font-medium text-slate-600 leading-relaxed italic">
                   "Been using FirstInterview for the past month and wow... applied to 40 jobs already and got 4 interviews! Usually I'd spend forever tweaking each resume but this does it so much better than I could."
                 </p>
-                <div className="mt-12 flex items-center gap-4">
+                <div className="mt-8 sm:mt-12 flex items-center gap-4">
                   <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Michael" alt="Michael" className="w-12 h-12 rounded-full border-2 border-white shadow-sm" />
                   <div>
                     <h4 className="font-bold text-slate-900">Michael</h4>

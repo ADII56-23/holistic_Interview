@@ -672,7 +672,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         {/* Right Panel: Camera and Live Metrics */}
         <div className="lg:col-span-7 flex flex-col gap-6">
           {/* Video Preview */}
-          <div className="flex-1 bg-slate-900 rounded-[2rem] overflow-hidden relative shadow-inner flex items-center justify-center group">
+          <div className="flex-1 min-h-[280px] sm:min-h-[360px] bg-slate-900 rounded-2xl sm:rounded-[2rem] overflow-hidden relative shadow-inner flex items-center justify-center group">
             <video
               ref={videoRef}
               autoPlay
@@ -715,7 +715,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
             </div>
 
             {isRecording && (
-              <div className="absolute bottom-6 left-6 right-6 grid grid-cols-4 gap-3">
+              <div className="absolute bottom-3 sm:bottom-6 left-3 sm:left-6 right-3 sm:right-6 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
                 {[
                   { label: 'Posture', value: metrics.posture, color: 'bg-blue-500' },
                   { label: 'Eyes', value: metrics.eyeContact, color: 'bg-purple-500' },
@@ -739,7 +739,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
             <h4 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-orange-500" /> Interviewer Tips
             </h4>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 bg-orange-50 rounded-xl">
                 <p className="text-[11px] font-bold text-orange-900 mb-1">Star Method</p>
                 <p className="text-[10px] text-orange-700">Structure answers with Situation, Task, Action, Result.</p>

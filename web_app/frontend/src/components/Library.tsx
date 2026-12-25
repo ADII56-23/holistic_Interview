@@ -243,7 +243,7 @@ const Library: React.FC = () => {
       )}
 
       {/* Footer background element */}
-      <div className="mt-20 p-12 bg-slate-900 rounded-[3rem] relative overflow-hidden group">
+      <div className="mt-16 sm:mt-20 p-6 sm:p-12 bg-slate-900 rounded-3xl sm:rounded-[3rem] relative overflow-hidden group">
         <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
 

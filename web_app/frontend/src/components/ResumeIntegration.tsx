@@ -181,13 +181,13 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({ onBack, selectedJ
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-16 animate-fade-in text-center font-sans">
-      <div className="mb-12">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-16 animate-fade-in text-center font-sans">
+      <div className="mb-10 sm:mb-12">
         <span className="text-[10px] font-black text-blue-600 uppercase tracking-[4px] mb-4 block">Resume Checker</span>
-        <h1 className="text-6xl font-black text-slate-900 mb-6 tracking-tighter">Is your resume <span className="text-emerald-500">good enough?</span></h1>
-        <p className="text-xl text-slate-500 font-medium max-w-2xl mx-auto leading-relaxed">A free and fast AI resume checker doing 16 crucial checks to ensure your resume is ready to perform and get you interview callbacks.</p>
+        <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 mb-6 tracking-tighter">Is your resume <span className="text-emerald-500">good enough?</span></h1>
+        <p className="text-base sm:text-xl text-slate-500 font-medium max-w-2xl mx-auto leading-relaxed">A free and fast AI resume checker doing 16 crucial checks to ensure your resume is ready to perform and get you interview callbacks.</p>
       </div>
-      <div className={`relative max-w-2xl mx-auto bg-white rounded-[3rem] p-12 border-2 border-dashed transition-all duration-300 ${isUploading ? 'border-blue-500 bg-blue-50/10' : 'border-emerald-200 hover:border-emerald-400'}`}>
+      <div className={`relative max-w-2xl mx-auto bg-white rounded-3xl sm:rounded-[3rem] p-6 sm:p-12 border-2 border-dashed transition-all duration-300 ${isUploading ? 'border-blue-500 bg-blue-50/10' : 'border-emerald-200 hover:border-emerald-400'}`}>
         <input type="file" ref={fileInputRef} onChange={handleUpload} className="hidden" accept=".pdf" />
         {isUploading ? (
           <div className="py-12 flex flex-col items-center">

@@ -15,7 +15,9 @@ import {
   Book,
   File,
   Edit3,
-  LogOut
+  LogOut,
+  Menu,
+  X
 } from 'lucide-react'
 import InterviewRecorder from './components/InterviewRecorder'
 import LandingPage from './components/LandingPage'
@@ -51,6 +53,7 @@ function App() {
     }
   });
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Check for standalone view on load
   useEffect(() => {
@@ -158,7 +161,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900">
+    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
       <AuthModal
         isOpen={showAuthModal}
         initialMode={authMode}
@@ -168,13 +171,13 @@ function App() {
       />
 
       {view !== 'coding_copilot' && (
-        <nav className="sticky top-4 z-50 px-6">
-          <div className="max-w-7xl mx-auto bg-white/80 backdrop-blur-md border border-slate-100 rounded-[2.5rem] shadow-xl shadow-slate-900/5 h-20 flex items-center justify-between px-8">
-            <div className="flex items-center gap-2 cursor-pointer" onClick={() => setView('landing')}>
+        <nav className="sticky top-2 sm:top-4 z-50 px-3 sm:px-6">
+          <div className="max-w-7xl mx-auto bg-white/80 backdrop-blur-md border border-slate-100 rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-900/5 h-16 sm:h-20 flex items-center justify-between px-4 sm:px-8">
+            <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => { setView('landing'); setMobileMenuOpen(false); }}>
               <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
                 <span className="text-white font-bold font-serif">1</span>
               </div>
-              <span className="text-xl font-bold tracking-tight text-slate-900">FirstInterview</span>
+              <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">FirstInterview</span>
             </div>
 
             <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
@@ -396,16 +399,16 @@ function App() {
               <a href="#" className="hover:text-slate-900 transition-colors flex items-center gap-1">About Us <ChevronDown className="w-3 h-3" /></a>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               {userEmail ? (
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setShowProfileMenu((prev) => !prev)}
-                    className="flex items-center gap-2.5 p-1 pr-3 rounded-full bg-slate-100 hover:bg-slate-200/70 transition-colors"
+                    className="flex items-center gap-2 p-1 pr-2 sm:pr-3 rounded-full bg-slate-100 hover:bg-slate-200/70 transition-colors"
                     title={userProfile?.full_name || userEmail}
                   >
-                    <div className="w-9 h-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shadow-sm">
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shadow-sm">
                       {getUserInitials()}
                     </div>
                     <span className="hidden sm:inline text-sm font-semibold text-slate-800 max-w-[140px] truncate">
@@ -452,20 +455,90 @@ function App() {
                 <>
                   <button
                     onClick={openSignIn}
-                    className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+                    className="hidden sm:inline-flex px-3 sm:px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
                   >
                     Sign In
                   </button>
                   <button
                     onClick={startInterview}
-                    className="px-6 py-2.5 bg-slate-900 text-white rounded-full font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
+                    className="px-4 sm:px-6 py-2 sm:py-2.5 bg-slate-900 text-white rounded-full font-bold text-xs sm:text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95 whitespace-nowrap"
                   >
                     Get Started
                   </button>
                 </>
               )}
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                className="md:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
+                aria-label="Toggle navigation menu"
+              >
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
             </div>
           </div>
+
+          {mobileMenuOpen && (
+            <div className="md:hidden max-w-7xl mx-auto mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 p-4 space-y-2 animate-fade-in">
+              <button
+                onClick={() => { setView('landing'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Home
+              </button>
+              <button
+                onClick={() => { setView('preparation_hub'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Preparation Hub
+              </button>
+              <button
+                onClick={() => { setView('preparation'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Mock Interview
+              </button>
+              <button
+                onClick={() => { setView('quiz'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Topic Quiz
+              </button>
+              <button
+                onClick={() => { setView('resume_builder'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                AI Resume Builder
+              </button>
+              <button
+                onClick={() => { setView('role_selection'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Role Specific
+              </button>
+              <button
+                onClick={() => { setView('resume_integration'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Resume Integration
+              </button>
+              <button
+                onClick={() => { setView('library'); setMobileMenuOpen(false); }}
+                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Book Library
+              </button>
+              {!userEmail && (
+                <button
+                  onClick={() => { setMobileMenuOpen(false); openSignIn(); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
+                >
+                  Sign In
+                </button>
+              )}
+            </div>
+          )}
         </nav>
       )}
 

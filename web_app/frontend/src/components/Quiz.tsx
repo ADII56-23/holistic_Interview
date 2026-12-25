@@ -359,8 +359,8 @@ const Quiz: React.FC<QuizProps> = ({ onBack }) => {
           </div>
         </div>
 
-        <div className="bg-white rounded-[2.5rem] p-10 border border-slate-100 shadow-2xl shadow-slate-200/20 mb-8">
-          <h2 className="text-2xl md:text-3xl font-black text-slate-900 mb-10 leading-tight">
+        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 shadow-2xl shadow-slate-200/20 mb-8">
+          <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 mb-8 sm:mb-10 leading-tight">
             {q.question}
           </h2>
 
@@ -369,7 +369,7 @@ const Quiz: React.FC<QuizProps> = ({ onBack }) => {
               <button
                 key={idx}
                 onClick={() => handleAnswer(option)}
-                className="w-full p-6 text-left border border-slate-100 rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all font-bold text-slate-700 hover:text-slate-900 flex justify-between items-center group"
+                className="w-full p-4 sm:p-6 text-left border border-slate-100 rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all font-bold text-slate-700 hover:text-slate-900 flex justify-between items-center group"
               >
                 <span>{option}</span>
                 <ChevronRight className="w-5 h-5 opacity-0 group-hover:opacity-100 transition-all transform group-hover:translate-x-1" />
@@ -383,16 +383,16 @@ const Quiz: React.FC<QuizProps> = ({ onBack }) => {
 
   if (step === 'result') {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-12 animate-fade-in">
-        <div className="bg-white rounded-[3rem] p-12 border border-slate-100 shadow-2xl shadow-slate-200/20 mb-12 text-center">
-          <div className={`w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-8 
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+        <div className="bg-white rounded-3xl sm:rounded-[3rem] p-6 sm:p-12 border border-slate-100 shadow-2xl shadow-slate-200/20 mb-12 text-center">
+          <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center mx-auto mb-6 sm:mb-8 
             ${score >= 7 ? 'bg-green-50 text-green-500' : 'bg-orange-50 text-orange-500'}`}>
-            {score >= 7 ? <CheckCircle2 className="w-12 h-12" /> : <Info className="w-12 h-12" />}
+            {score >= 7 ? <CheckCircle2 className="w-10 h-10 sm:w-12 sm:h-12" /> : <Info className="w-10 h-10 sm:w-12 sm:h-12" />}
           </div>
-          <h1 className="text-5xl font-black text-slate-900 mb-2 tracking-tight">Quiz Complete!</h1>
-          <p className="text-xl text-slate-500 font-medium mb-12">You scored {score} out of {questions.length}</p>
+          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 mb-2 tracking-tight">Quiz Complete!</h1>
+          <p className="text-lg sm:text-xl text-slate-500 font-medium mb-8 sm:mb-12">You scored {score} out of {questions.length}</p>
 
-          <div className="grid grid-cols-3 gap-8 mb-12 bg-slate-50 p-8 rounded-3xl border border-slate-100">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8 mb-8 sm:mb-12 bg-slate-50 p-6 sm:p-8 rounded-3xl border border-slate-100">
             <div>
               <div className="text-4xl font-black text-blue-600">{score}</div>
               <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Right</div>

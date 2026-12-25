@@ -57,18 +57,18 @@ const InterviewFeedback: React.FC<InterviewFeedbackProps> = ({ result, onClose }
   return (
     <div className="max-w-6xl mx-auto px-4 py-12 animate-fade-in font-sans">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6 bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-xl shadow-slate-200/20">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 sm:mb-12 gap-6 bg-white p-6 sm:p-8 rounded-3xl sm:rounded-[2.5rem] border border-slate-100 shadow-xl shadow-slate-200/20">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
-            <Award className="w-8 h-8" />
+          <div className="w-12 h-12 sm:w-16 sm:h-16 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20 text-white shrink-0">
+            <Award className="w-6 h-6 sm:w-8 sm:h-8" />
           </div>
           <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Interview Performance Report</h1>
-            <p className="text-slate-500 font-medium italic">Your comprehensive analysis is ready.</p>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Interview Performance Report</h1>
+            <p className="text-sm sm:text-base text-slate-500 font-medium italic">Your comprehensive analysis is ready.</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center justify-between w-full md:w-auto gap-6">
           <div className="text-center">
             <div className="text-5xl font-black text-blue-600 mb-1">{result.overall_score}%</div>
             <div className="text-[10px] font-black text-slate-400 uppercase tracking-[2px]">Overall Rating</div>

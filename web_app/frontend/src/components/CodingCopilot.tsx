@@ -164,13 +164,15 @@ else:
   };
 
   return (
-    <div className="flex flex-col h-screen bg-[#0d1117] text-slate-300 overflow-hidden select-none">
+    <div className="flex flex-col min-h-screen lg:h-screen bg-[#0d1117] text-slate-300 lg:overflow-hidden select-none">
       {/* VS Code Style Header/Menu */}
-      <div className="h-10 bg-[#161b22] border-b border-[#30363d] flex items-center justify-between px-4 z-50">
-        <div className="flex items-center gap-4 h-full">
-          <div className="flex items-center gap-2">
-            <Layout className="w-4 h-4 text-slate-500" />
-            <span className="text-xs font-medium text-slate-400">Coding Copilot - {role}</span>
+      <div className="min-h-10 py-1.5 bg-[#161b22] border-b border-[#30363d] flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 z-50">
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Layout className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="text-xs font-medium text-slate-400 truncate">
+              Coding Copilot<span className="hidden sm:inline"> - {role}</span>
+            </span>
           </div>
           <div className="h-4 w-px bg-[#30363d]"></div>
 
@@ -220,7 +222,7 @@ else:
       </div>
 
       {/* Main Content Pane */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-col lg:flex-row flex-1 lg:overflow-hidden">
         {/* Left Section: Editor & Terminal */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#0d1117]">
           {/* Tabs for Editor */}
@@ -234,7 +236,7 @@ else:
           </div>
 
           {/* Editor Area */}
-          <div className="flex-1 relative">
+          <div className="h-[340px] sm:h-[420px] lg:h-auto lg:flex-1 relative">
             <Editor
               height="100%"
               language={language === 'c' ? 'c' : language === 'java' ? 'java' : 'python'}
@@ -262,7 +264,7 @@ else:
           </div>
 
           {/* Terminal Area */}
-          <div className="h-1/3 min-h-[150px] bg-[#010409] border-t border-[#30363d] flex flex-col">
+          <div className="min-h-[200px] lg:h-1/3 lg:min-h-[150px] bg-[#010409] border-t border-[#30363d] flex flex-col">
             <div className="h-9 bg-[#161b22] px-4 flex items-center justify-between border-b border-[#30363d]">
               <div className="flex items-center gap-6 h-full">
                 <span className="text-[10px] font-bold text-white uppercase tracking-widest border-b-2 border-white/40 h-full flex items-center">Terminal</span>
@@ -323,7 +325,7 @@ else:
         </div>
 
         {/* Right Section: AI Sidebar */}
-        <div className="w-[350px] bg-[#161b22] border-l border-[#30363d] flex flex-col">
+        <div className="w-full lg:w-[350px] h-[420px] lg:h-auto bg-[#161b22] border-t lg:border-t-0 lg:border-l border-[#30363d] flex flex-col">
           <div className="h-9 px-4 flex items-center justify-between border-b border-[#30363d] bg-[#0d1117]">
             <div className="flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-blue-400" />

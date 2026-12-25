@@ -732,8 +732,8 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
   /* -------------------- UI STEPS -------------------- */
   if (step === 'intro') {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-12 animate-fade-in">
-        <div className="bg-white rounded-[2.5rem] p-12 shadow-2xl shadow-slate-200/50 border border-slate-100 relative overflow-hidden">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-12 shadow-2xl shadow-slate-200/50 border border-slate-100 relative overflow-hidden">
           <div className="absolute top-0 right-0 p-12 opacity-5">
             <Video className="w-64 h-64" />
           </div>
@@ -756,7 +756,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 bg-orange-50 rounded-xl border border-orange-100 text-center">
                 <div className="text-[10px] font-black uppercase text-orange-600 mb-1">Duration</div>
                 <div className="font-bold">~15 Mins</div>
@@ -767,15 +767,15 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
               </div>
             </div>
           </div>
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row gap-4">
             <button
               onClick={() => setStep('interview')}
-              className="flex-1 py-5 bg-orange-500 text-white rounded-3xl font-black text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/25 flex items-center justify-center gap-3 active:scale-95"
+              className="flex-1 py-4 sm:py-5 bg-orange-500 text-white rounded-2xl sm:rounded-3xl font-black text-base sm:text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/25 flex items-center justify-center gap-3 active:scale-95"
             >
               Start Full Assessment
               <ChevronRight className="w-5 h-5" />
             </button>
-            <button onClick={onBack} className="px-10 py-5 bg-slate-100 text-slate-600 rounded-3xl font-bold hover:bg-slate-200 transition-all">Back</button>
+            <button onClick={onBack} className="px-8 sm:px-10 py-4 sm:py-5 bg-slate-100 text-slate-600 rounded-2xl sm:rounded-3xl font-bold hover:bg-slate-200 transition-all">Back</button>
           </div>
         </div>
       </div>
@@ -784,7 +784,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
 
   if (step === 'interview') {
     return (
-      <div className="h-[90vh] flex flex-col gap-6 p-6 relative">
+      <div className="min-h-[90vh] lg:h-[90vh] flex flex-col gap-4 sm:gap-6 p-3 sm:p-6 relative">
         {/* Feedback Overlay */}
         {currentFeedback && (
           <div className="absolute inset-0 z-50 bg-slate-900/90 backdrop-blur-md rounded-[2.5rem] flex items-center justify-center p-8 animate-fade-in">
@@ -925,13 +925,13 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
           </div>
 
           <div className="lg:col-span-8 flex flex-col">
-            <div className="flex-1 bg-slate-900 rounded-[3rem] overflow-hidden relative shadow-2xl border-4 border-white">
+            <div className="flex-1 min-h-[300px] sm:min-h-[400px] bg-slate-900 rounded-2xl sm:rounded-[3rem] overflow-hidden relative shadow-2xl border-4 border-white">
               <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover transform scale-x-[-1]" />
               <canvas ref={canvasRef} className="absolute inset-0 w-full h-full object-cover transform scale-x-[-1] opacity-60 pointer-events-none" />
 
               {/* Real-time AI Metrics Overlay */}
-              <div className="absolute top-10 right-10 flex flex-col gap-2 pointer-events-none z-10 transition-all duration-500 hover:opacity-100">
-                <div className="bg-black/80 backdrop-blur-md p-4 rounded-2xl border border-white/10 text-white w-56 shadow-2xl">
+              <div className="absolute top-3 right-3 sm:top-10 sm:right-10 flex flex-col gap-2 pointer-events-none z-10 transition-all duration-500 hover:opacity-100">
+                <div className="bg-black/80 backdrop-blur-md p-3 sm:p-4 rounded-2xl border border-white/10 text-white w-44 sm:w-56 shadow-2xl">
                   <div className="flex items-center gap-2 mb-4 pb-2 border-b border-white/10">
                     <ScanFace className="w-4 h-4 text-orange-500" />
                     <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-300">Live Biometrics</h4>
@@ -966,7 +966,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
                 </div>
               </div>
 
-              <div className="absolute top-10 left-10 flex flex-col gap-2">
+              <div className="hidden sm:flex absolute top-10 left-10 flex-col gap-2">
                 <div className="flex items-center gap-3 px-6 py-3 bg-black/40 backdrop-blur-xl rounded-2xl border border-white/10">
                   <Activity className="w-4 h-4 text-emerald-400" />
                   <span className="text-[10px] font-black text-white uppercase tracking-widest">Inference Tracking Enabled</span>
