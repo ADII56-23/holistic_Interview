@@ -38,6 +38,8 @@ function App() {
   const [interviewRole, setInterviewRole] = useState('Software Engineer');
   const [selectedJD, setSelectedJD] = useState('');
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
+  const [userEmail, setUserEmail] = useState<string | null>(() => localStorage.getItem('user_email'));
 
   // Check for standalone view on load
   useEffect(() => {
@@ -49,12 +51,32 @@ function App() {
   }, []);
 
   const startInterview = () => {
+    if (userEmail && localStorage.getItem('token')) {
+      setView('preparation_hub');
+      return;
+    }
+    setAuthMode('signup');
     setShowAuthModal(true);
   };
 
-  const handleAuthContinue = () => {
+  const openSignIn = () => {
+    setAuthMode('signin');
+    setShowAuthModal(true);
+  };
+
+  const handleAuthContinue = (email?: string) => {
+    if (email) {
+      setUserEmail(email);
+    }
     setShowAuthModal(false);
     setView('preparation_hub');
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user_email');
+    setUserEmail(null);
+    setView('landing');
   };
 
   const proceedToInterview = (type: string) => {
@@ -89,6 +111,7 @@ function App() {
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900">
       <AuthModal
         isOpen={showAuthModal}
+        initialMode={authMode}
         onClose={() => setShowAuthModal(false)}
         onContinue={handleAuthContinue}
       />
@@ -323,6 +346,24 @@ function App() {
             </div>
 
             <div className="flex items-center gap-4">
+              {userEmail ? (
+                <>
+                  <span className="hidden sm:inline text-sm font-medium text-slate-600">{userEmail}</span>
+                  <button
+                    onClick={handleLogout}
+                    className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+                  >
+                    Sign Out
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={openSignIn}
+                  className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+                >
+                  Sign In
+                </button>
+              )}
               <button
                 onClick={startInterview}
                 className="px-6 py-2.5 bg-slate-900 text-white rounded-full font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"

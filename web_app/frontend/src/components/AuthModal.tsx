@@ -1,25 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Eye, EyeOff, Github, Chrome, Gitlab } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
+  initialMode?: 'signup' | 'signin';
   onClose: () => void;
-  onContinue: () => void;
+  onContinue: (email?: string) => void;
 }
 
-const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) => {
+const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', onClose, onContinue }) => {
   const [showPassword, setShowPassword] = useState(false);
-  const [isSignIn, setIsSignIn] = useState(false);
+  const [isSignIn, setIsSignIn] = useState(initialMode === 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsSignIn(initialMode === 'signin');
+      setAuthError('');
+    }
+  }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async () => {
     setAuthError('');
     if (!email.trim() || !password) {
+      if (isSignIn) {
+        setAuthError('Please enter your email and password.');
+        return;
+      }
       onContinue();
       return;
     }
@@ -42,7 +54,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) =>
         const data = await res.json();
         localStorage.setItem('token', data.access_token);
         localStorage.setItem('user_email', email.trim());
-        onContinue();
+        onContinue(email.trim());
       } else {
         const res = await fetch('http://localhost:8000/api/v1/users/signup', {
           method: 'POST',
@@ -66,7 +78,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) =>
             const loginData = await loginRes.json();
             localStorage.setItem('token', loginData.access_token);
             localStorage.setItem('user_email', email.trim());
-            onContinue();
+            onContinue(email.trim());
             return;
           }
           throw new Error(data.detail || 'Could not create account');
@@ -74,7 +86,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onContinue }) =>
         const data = await res.json();
         localStorage.setItem('token', data.access_token);
         localStorage.setItem('user_email', email.trim());
-        onContinue();
+        onContinue(email.trim());
       }
     } catch (err: any) {
       setAuthError(err.message || 'Authentication failed');
