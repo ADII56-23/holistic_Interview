@@ -12,7 +12,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24 lg:flex lg:items-center lg:gap-12">
         <div className="lg:w-[45%] space-y-6 sm:space-y-8">
           <p className="text-blue-400 font-bold tracking-tight text-base sm:text-lg">#AI Career Tool </p>
-          <h1 className="text-3xl sm:text-5xl md:text-[50px] font-bold leading-[1.15] sm:leading-[1.1] text-slate-900">
+          <h1 className="text-3xl sm:text-4xl md:text-[42px] font-bold leading-[1.15] sm:leading-[1.1] text-slate-900">
             An AI Interview that automates entire job hunt.
           </h1>
           <p className="text-lg text-slate-550 font-medium leading-relaxed max-w-lg">

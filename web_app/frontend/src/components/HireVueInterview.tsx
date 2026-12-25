@@ -742,8 +742,8 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
               <BrainCircuit className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight">HireVue Simulation</h1>
-              <p className="text-slate-500 font-medium tracking-wide">Explainable Multi-Modal Analysis</p>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">HireVue Simulation</h1>
+              <p className="text-xs sm:text-sm text-slate-500 font-medium tracking-wide">Explainable Multi-Modal Analysis</p>
             </div>
           </div>
           <div className="space-y-6 mb-12">
@@ -770,12 +770,12 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
           <div className="flex flex-col sm:flex-row gap-4">
             <button
               onClick={() => setStep('interview')}
-              className="flex-1 py-4 sm:py-5 bg-orange-500 text-white rounded-2xl sm:rounded-3xl font-black text-base sm:text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/25 flex items-center justify-center gap-3 active:scale-95"
+              className="flex-1 py-3.5 sm:py-4 bg-orange-500 text-white rounded-2xl sm:rounded-3xl font-black text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/25 flex items-center justify-center gap-3 active:scale-95"
             >
               Start Full Assessment
               <ChevronRight className="w-5 h-5" />
             </button>
-            <button onClick={onBack} className="px-8 sm:px-10 py-4 sm:py-5 bg-slate-100 text-slate-600 rounded-2xl sm:rounded-3xl font-bold hover:bg-slate-200 transition-all">Back</button>
+            <button onClick={onBack} className="px-6 sm:px-8 py-3.5 sm:py-4 bg-slate-100 text-slate-600 rounded-2xl sm:rounded-3xl text-sm font-bold hover:bg-slate-200 transition-all">Back</button>
           </div>
         </div>
       </div>
@@ -871,7 +871,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
                 </div>
               </div>
 
-              <h2 className="text-xl font-black text-slate-900 mb-8 leading-tight">{questions[currentQuestionIdx]}</h2>
+              <h2 className="text-base sm:text-lg font-black text-slate-900 mb-6 leading-snug">{questions[currentQuestionIdx]}</h2>
 
               <div className="flex-1 bg-slate-50/50 rounded-[2rem] p-6 overflow-y-auto border border-slate-100 relative shadow-inner">
                 <div className={`absolute top-4 right-4 flex items-center gap-1.5 px-2 py-1 bg-white/90 backdrop-blur-sm rounded-md shadow-sm z-10 ${isRecording ? 'opacity-100' : 'opacity-0'}`}>
@@ -902,18 +902,18 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
               </div>
             </div>
 
-            <div className="flex gap-4 mt-auto">
+            <div className="flex gap-3 mt-auto">
               {!isRecording ? (
                 <button
                   onClick={startMedia}
-                  className="flex-1 py-6 bg-orange-500 text-white rounded-3xl font-black text-xl hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 flex items-center justify-center gap-3"
+                  className="flex-1 py-4 bg-orange-500 text-white rounded-2xl font-black text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 flex items-center justify-center gap-3"
                 >Start Recording</button>
               ) : (
                 <button
                   onClick={stopMedia}
-                  className="flex-1 py-6 bg-red-600 text-white rounded-3xl font-black text-xl hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 active:scale-95 flex items-center justify-center gap-3"
+                  className="flex-1 py-4 bg-red-600 text-white rounded-2xl font-black text-sm sm:text-base hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 active:scale-95 flex items-center justify-center gap-3"
                 >
-                  <Square className="w-5 h-5 fill-current" /> Stop Answer
+                  <Square className="w-4 h-4 fill-current" /> Stop Answer
                 </button>
               )}
               {!isRecording && allTranscripts.length > currentQuestionIdx && (

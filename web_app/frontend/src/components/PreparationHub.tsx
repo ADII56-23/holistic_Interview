@@ -30,31 +30,31 @@ const PreparationHub: React.FC<PreparationHubProps> = ({ onSelectFeature, onBack
   ];
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-16 animate-fade-in">
-      <div className="text-center mb-16">
-        <h1 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight">Preparation Mode</h1>
-        <p className="text-lg text-slate-500 max-w-2xl mx-auto font-medium">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-fade-in">
+      <div className="text-center mb-10 sm:mb-12">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-3 tracking-tight">Preparation Mode</h1>
+        <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium">
           Choose a practice mode to sharpen your skills and get ready for your next big opportunity.
         </p>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8 mb-16">
+      <div className="grid md:grid-cols-2 gap-6 mb-12">
         {features.map((feature) => (
           <button
             key={feature.id}
             onClick={() => onSelectFeature(feature.id as 'quiz' | 'interview' | 'coding')}
-            className={`flex flex-col items-start p-8 bg-white border border-slate-100 rounded-[2.5rem] transition-all duration-300 text-left group elevation-sm ${feature.borderColor} ${feature.shadowColor} hover:shadow-2xl`}
+            className={`flex flex-col items-start p-6 sm:p-7 bg-white border border-slate-100 rounded-3xl transition-all duration-300 text-left group elevation-sm ${feature.borderColor} ${feature.shadowColor} hover:shadow-xl`}
           >
-            <div className={`p-4 ${feature.color} rounded-2xl mb-6 group-hover:scale-110 transition-transform`}>
+            <div className={`p-3.5 ${feature.color} rounded-2xl mb-4 group-hover:scale-110 transition-transform`}>
               {feature.icon}
             </div>
 
-            <h3 className="text-2xl font-bold text-slate-900 mb-2">{feature.title}</h3>
-            <p className="text-slate-500 font-medium leading-relaxed mb-6">
+            <h3 className="text-lg font-bold text-slate-900 mb-1.5">{feature.title}</h3>
+            <p className="text-sm text-slate-500 font-medium leading-relaxed mb-5">
               {feature.description}
             </p>
 
-            <div className="flex items-center gap-2 text-slate-900 font-bold group-hover:gap-3 transition-all">
+            <div className="flex items-center gap-2 text-sm text-slate-900 font-bold group-hover:gap-3 transition-all">
               <span>Get Started</span>
               <ChevronRight className="w-4 h-4" />
             </div>
@@ -65,7 +65,7 @@ const PreparationHub: React.FC<PreparationHubProps> = ({ onSelectFeature, onBack
       <div className="flex justify-center">
         <button
           onClick={onBack}
-          className="text-slate-400 hover:text-slate-900 font-bold flex items-center gap-2 transition-colors py-2 px-4 rounded-full hover:bg-slate-50"
+          className="text-sm text-slate-400 hover:text-slate-900 font-bold flex items-center gap-2 transition-colors py-2 px-4 rounded-full hover:bg-slate-50"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>

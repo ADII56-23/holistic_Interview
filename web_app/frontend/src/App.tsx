@@ -613,7 +613,7 @@ function App() {
               >
                 ← Back to Selection
               </button>
-              <h2 className="text-3xl font-bold">Interview Room</h2>
+              <h2 className="text-xl sm:text-2xl font-bold">Interview Room</h2>
               <div className="inline-flex items-center gap-2 mt-2 px-3 py-1 rounded-full bg-green-500/10 text-green-500 text-xs font-bold border border-green-500/20">
                 <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
                 SESSION ACTIVE

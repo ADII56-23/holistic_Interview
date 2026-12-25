@@ -164,8 +164,8 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({ role = "Software Engine
               <Phone className="w-6 h-6 text-orange-600" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">AI Phone Interview</h1>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{role}</p>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">AI Phone Interview</h1>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">{role}</p>
             </div>
           </div>
           {isStarted && (
@@ -177,10 +177,10 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({ role = "Software Engine
         </div>
 
         {!isStarted ? (
-          <div className="p-12 text-center">
+          <div className="p-6 sm:p-10 text-center">
             <div className="max-w-md mx-auto">
-              <h2 className="text-2xl font-bold text-slate-900 mb-4">Ready to begin?</h2>
-              <p className="text-slate-500 font-medium mb-10">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-3">Ready to begin?</h2>
+              <p className="text-sm text-slate-500 font-medium mb-8">
                 Please enter your details to start the AI-powered voice interview. Make sure you are in a quiet environment.
               </p>
 
@@ -210,7 +210,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({ role = "Software Engine
               <button
                 onClick={startCall}
                 disabled={loading}
-                className="w-full py-5 bg-orange-500 text-white rounded-[2rem] font-bold text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3"
+                className="w-full py-3.5 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3"
               >
                 {loading ? (
                   <span className="animate-pulse">Connecting...</span>

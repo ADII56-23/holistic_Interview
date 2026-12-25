@@ -477,34 +477,34 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
           <div className="w-20 h-20 bg-orange-100 rounded-2xl flex items-center justify-center mx-auto mb-8">
             <Video className="w-10 h-10 text-orange-600" />
           </div>
-          <h1 className="text-4xl font-bold text-slate-900 mb-4">AI General Interview</h1>
-          <p className="text-slate-500 font-medium mb-10 max-w-xl mx-auto leading-relaxed">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-3">AI General Interview</h1>
+          <p className="text-sm text-slate-500 font-medium mb-8 max-w-xl mx-auto leading-relaxed">
             Welcome to your AI-powered interview simulation. We'll go through 5 standard behavioral and technical questions for a <span className="text-orange-600 font-bold">{role}</span> role.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12 text-left">
-            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-              <Mic className="w-6 h-6 text-blue-500 mb-3" />
-              <h3 className="font-bold text-slate-900 mb-1">Voice Analysis</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8 sm:mb-10 text-left">
+            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+              <Mic className="w-5 h-5 text-blue-500 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Voice Analysis</h3>
               <p className="text-xs text-slate-500 font-medium">Clarity and confidence tracking in real-time.</p>
             </div>
-            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-              <Camera className="w-6 h-6 text-purple-500 mb-3" />
-              <h3 className="font-bold text-slate-900 mb-1">Visual Cues</h3>
+            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+              <Camera className="w-5 h-5 text-purple-500 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Visual Cues</h3>
               <p className="text-xs text-slate-500 font-medium">Posture and eye contact feedback loops.</p>
             </div>
-            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-              <Clock className="w-6 h-6 text-green-500 mb-3" />
-              <h3 className="font-bold text-slate-900 mb-1">Timing</h3>
+            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+              <Clock className="w-5 h-5 text-green-500 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Timing</h3>
               <p className="text-xs text-slate-500 font-medium">Industry-standard 2:30 min per response.</p>
             </div>
           </div>
 
-          <div className="flex flex-col items-center gap-4">
+          <div className="flex flex-col items-center gap-3">
             <button
               onClick={() => setStep('interview')}
               disabled={questionsLoading}
-              className="px-12 py-4 bg-orange-500 text-white rounded-2xl font-bold text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50"
+              className="px-9 py-3 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50"
             >
               {questionsLoading ? 'Customizing Questions...' : 'Start Session'}
             </button>
@@ -534,8 +534,8 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               <BarChart3 className="w-10 h-10 animate-pulse" />
             </div>
           </div>
-          <h2 className="text-4xl font-black text-slate-900 mb-4 tracking-tight">Generating Your Analysis...</h2>
-          <p className="text-xl text-slate-500 font-medium max-w-md">Our AI Career Coach is analyzing your speech, body language, and content structure.</p>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-3 tracking-tight">Generating Your Analysis...</h2>
+          <p className="text-sm sm:text-base text-slate-500 font-medium max-w-md">Our AI Career Coach is analyzing your speech, body language, and content structure.</p>
         </div>
       );
     }
@@ -599,7 +599,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               </div>
             </div>
 
-            <h2 className="text-2xl font-bold text-slate-900 mb-8 leading-tight">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-6 leading-snug">
               {questions[currentIdx].text}
             </h2>
 
@@ -637,19 +637,19 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               </div>
             </div>
 
-            <div className="mt-8">
+            <div className="mt-6">
               {!isRecording ? (
                 <button
                   onClick={startQuestion}
-                  className="w-full py-4 bg-orange-500 text-white rounded-2xl font-bold text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 flex items-center justify-center gap-3"
+                  className="w-full py-3.5 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 flex items-center justify-center gap-3"
                 >
-                  <div className="w-3 h-3 bg-white rounded-full animate-pulse"></div>
+                  <div className="w-2.5 h-2.5 bg-white rounded-full animate-pulse"></div>
                   Start Recording
                 </button>
               ) : (
                 <button
                   onClick={stopQuestion}
-                  className="w-full py-4 bg-red-600 text-white rounded-2xl font-bold text-lg hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 flex items-center justify-center gap-3"
+                  className="w-full py-3.5 bg-red-600 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 flex items-center justify-center gap-3"
                 >
                   <Square className="w-4 h-4 fill-current" />
                   Finish Response
