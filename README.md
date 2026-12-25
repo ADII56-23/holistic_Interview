@@ -159,3 +159,8 @@ Base prefix: `/api/v1` (plus `GET /` health check)
 | **Analysis** | `POST /analysis/analyze-video` |
 | **Resumes** | `POST /resumes/generate`, `POST /resumes/analyze-match` |
 | **IDE & Voice** | `POST /ide/chat`, `POST /voice/chat-response` |
+
+
+git add .
+git commit -m "Added new updates"
+git push -u origin feature/new-updates
