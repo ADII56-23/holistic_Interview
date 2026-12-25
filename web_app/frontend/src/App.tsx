@@ -14,7 +14,8 @@ import {
   Tag,
   Book,
   File,
-  Edit3
+  Edit3,
+  LogOut
 } from 'lucide-react'
 import InterviewRecorder from './components/InterviewRecorder'
 import LandingPage from './components/LandingPage'
@@ -41,6 +42,15 @@ function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [userEmail, setUserEmail] = useState<string | null>(() => localStorage.getItem('user_email'));
+  const [userProfile, setUserProfile] = useState<{ full_name?: string; email?: string; target_role?: string } | null>(() => {
+    try {
+      const raw = localStorage.getItem('user_profile');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   // Check for standalone view on load
   useEffect(() => {
@@ -73,12 +83,25 @@ function App() {
     if (email) {
       setUserEmail(email);
     }
+    try {
+      const raw = localStorage.getItem('user_profile');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setUserProfile(parsed);
+        if (parsed?.target_role) {
+          setInterviewRole(parsed.target_role);
+        }
+      }
+    } catch {
+      // ignore invalid JSON
+    }
     setShowAuthModal(false);
     setView('preparation_hub');
   };
 
   const handleSignUpSuccess = (user: { email: string; full_name?: string; target_role?: string }) => {
     setUserEmail(user.email);
+    setUserProfile(user);
     if (user.target_role) {
       setInterviewRole(user.target_role);
     }
@@ -90,7 +113,20 @@ function App() {
     localStorage.removeItem('user_email');
     localStorage.removeItem('user_profile');
     setUserEmail(null);
+    setUserProfile(null);
+    setShowProfileMenu(false);
     setView('landing');
+  };
+
+  const getUserInitials = () => {
+    const name = userProfile?.full_name?.trim();
+    if (name) {
+      const parts = name.split(/\s+/);
+      return parts.length > 1
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+        : name.slice(0, 2).toUpperCase();
+    }
+    return (userEmail || 'U').slice(0, 2).toUpperCase();
   };
 
   const proceedToInterview = (type: string) => {
@@ -362,15 +398,56 @@ function App() {
 
             <div className="flex items-center gap-4">
               {userEmail ? (
-                <>
-                  <span className="hidden sm:inline text-sm font-medium text-slate-600">{userEmail}</span>
+                <div className="relative">
                   <button
-                    onClick={handleLogout}
-                    className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors"
+                    type="button"
+                    onClick={() => setShowProfileMenu((prev) => !prev)}
+                    className="flex items-center gap-2.5 p-1 pr-3 rounded-full bg-slate-100 hover:bg-slate-200/70 transition-colors"
+                    title={userProfile?.full_name || userEmail}
                   >
-                    Sign Out
+                    <div className="w-9 h-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shadow-sm">
+                      {getUserInitials()}
+                    </div>
+                    <span className="hidden sm:inline text-sm font-semibold text-slate-800 max-w-[140px] truncate">
+                      {userProfile?.full_name || userEmail}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
                   </button>
-                </>
+
+                  {showProfileMenu && (
+                    <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 p-2 z-50">
+                      <div className="px-3 py-2.5 border-b border-slate-100">
+                        <div className="text-sm font-bold text-slate-900 truncate">
+                          {userProfile?.full_name || 'Candidate'}
+                        </div>
+                        <div className="text-xs text-slate-500 truncate">{userEmail}</div>
+                        {userProfile?.target_role && (
+                          <div className="text-[11px] font-semibold text-indigo-600 mt-1 truncate">
+                            {userProfile.target_role}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowProfileMenu(false);
+                          setView('preparation_hub');
+                        }}
+                        className="w-full text-left px-3 py-2 mt-1 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                      >
+                        Preparation Hub
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                      >
+                        <LogOut className="w-4 h-4" />
+                        Sign Out
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <>
                   <button
@@ -380,19 +457,13 @@ function App() {
                     Sign In
                   </button>
                   <button
-                    onClick={openSignUp}
-                    className="px-4 py-2 text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors"
+                    onClick={startInterview}
+                    className="px-6 py-2.5 bg-slate-900 text-white rounded-full font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
                   >
-                    Sign Up
+                    Get Started
                   </button>
                 </>
               )}
-              <button
-                onClick={startInterview}
-                className="px-6 py-2.5 bg-slate-900 text-white rounded-full font-bold text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95"
-              >
-                Get Started
-              </button>
             </div>
           </div>
         </nav>

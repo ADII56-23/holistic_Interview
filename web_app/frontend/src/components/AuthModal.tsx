@@ -55,6 +55,9 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
         const data = await res.json();
         localStorage.setItem('token', data.access_token);
         localStorage.setItem('user_email', email.trim());
+        if (data.user) {
+          localStorage.setItem('user_profile', JSON.stringify(data.user));
+        }
         onContinue(email.trim());
       } else {
         const res = await fetch('http://localhost:8000/api/v1/users/signup', {
@@ -87,6 +90,9 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
         const data = await res.json();
         localStorage.setItem('token', data.access_token);
         localStorage.setItem('user_email', email.trim());
+        if (data.user) {
+          localStorage.setItem('user_profile', JSON.stringify(data.user));
+        }
         onContinue(email.trim());
       }
     } catch (err: any) {
