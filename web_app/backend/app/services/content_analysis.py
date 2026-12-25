@@ -1,0 +1,801 @@
+import json
+import os
+import random
+import re
+from typing import Any, Dict, List, Optional
+
+
+class ContentAnalyzer:
+    @staticmethod
+    def _clean_key(val: Optional[str]) -> str:
+        val = (val or "").strip()
+        if not val or val.startswith("your_") or val == "PLACEHOLDER_KEY":
+            return ""
+        return val
+
+    def _get_llm(self):
+        """Returns a configured ChatOpenAI instance using OpenRouter, OpenAI, or Gemini."""
+        from app.core.config import settings
+        from langchain_openai import ChatOpenAI
+
+        openrouter_key = self._clean_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", ""))
+        if openrouter_key:
+            return ChatOpenAI(
+                model=settings.OPENROUTER_MODEL,
+                openai_api_key=openrouter_key,
+                base_url="https://openrouter.ai/api/v1",
+            )
+
+        openai_key = self._clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", ""))
+        if openai_key:
+            return ChatOpenAI(
+                model="gpt-4o-mini",
+                openai_api_key=openai_key,
+            )
+
+        gemini_key = self._clean_key(settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", ""))
+        if gemini_key:
+            return ChatOpenAI(
+                model="gemini-2.0-flash",
+                openai_api_key=gemini_key,
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            )
+
+        return None
+
+    @staticmethod
+    def _parse_json_response(content: str) -> Any:
+        text = content.strip()
+        if "```json" in text:
+            text = text.split("```json", 1)[1].split("```", 1)[0].strip()
+        elif "```" in text:
+            text = text.split("```", 1)[1].split("```", 1)[0].strip()
+        return json.loads(text)
+
+    async def analyze_content(self, transcript: str, question_text: str = "Common interview question") -> Dict[str, Any]:
+        """Analyzes the transcript of an interview answer using the STAR method."""
+        llm = self._get_llm()
+        if not llm:
+            return self._get_mock_analysis(transcript)
+
+        try:
+            prompt = self._build_star_prompt(transcript, question_text)
+            messages = [
+                ("system", "You are an expert Interview Coach specializing in the STAR method."),
+                ("human", prompt),
+            ]
+            response = await llm.ainvoke(messages)
+            return self._parse_json_response(response.content)
+        except Exception as e:
+            print(f"Content Analysis error: {e}")
+            return self._get_mock_analysis(transcript)
+
+    async def generate_interview_feedback(
+        self,
+        role: str,
+        transcripts: List[Dict[str, str]],
+        metrics: Dict[str, Any] = None,
+    ) -> Dict[str, Any]:
+        """Generates comprehensive interview feedback for a session."""
+        llm = self._get_llm()
+        if not llm:
+            return self._get_fallback_feedback(metrics, transcripts)
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template("""
+            You are an elite AI Career Coach and Interview Performance Analyst.
+            Analyze this interview session for a {role} position and provide a COMPREHENSIVE evaluation.
+            
+            SESSION TRANSCRIPTS:
+            {transcripts_text}
+            
+            EXTRACTED METRICS (If any):
+            {metrics_text}
+            
+            TASK:
+            1. Evaluate the CONTENT of the answers using the STAR method.
+            2. Integrate the provided METRICS into the evaluation.
+            3. Provide specific, actionable advice.
+            
+            OUTPUT INSTRUCTIONS:
+            Return a valid JSON object with the following EXACT structure:
+            {{
+              "overall_score": 0-100,
+              "verbal_score": 0-100,
+              "non_verbal_score": 0-100,
+              "content_score": 0-100,
+              "breakdown": {{
+                "speech": {{
+                  "pace_score": 0-100,
+                  "filler_rate": 0.0,
+                  "confidence_score": 0-100,
+                  "wpm": 130,
+                  "tone": "Description"
+                }},
+                "body_language": {{
+                  "eye_contact": {{"score": 0-100, "percentage": 0-100}},
+                  "posture": {{"score": 0-100, "status": "Description"}},
+                  "facial_expressions": {{"status": "Description"}}
+                }},
+                "content": {{
+                  "relevance_score": 0-100,
+                  "star_score": 0-100,
+                  "clarity_score": 0-100
+                }}
+              }},
+              "strengths": ["List of 3 strings"],
+              "improvements": [
+                {{
+                  "area": "Topic",
+                  "current_score": 75,
+                  "how_to_improve": "Specific advice"
+                }}
+              ],
+              "overall_summary": "3-4 sentences of executive summary"
+            }}
+            """)
+
+            transcripts_text = "\n\n".join([f"Q: {t.get('question', '')}\nA: {t.get('answer', '')}" for t in transcripts])
+            metrics_text = json.dumps(metrics, indent=2) if metrics else "No direct metrics available. Infer from speech patterns."
+
+            chain = prompt | llm
+            response = await chain.ainvoke({
+                "role": role,
+                "transcripts_text": transcripts_text,
+                "metrics_text": metrics_text,
+            })
+            return self._parse_json_response(response.content)
+        except Exception as e:
+            print(f"Feedback generation error: {e}")
+            return self._get_fallback_feedback(metrics, transcripts)
+
+    def _get_fallback_feedback(
+        self,
+        metrics: Dict[str, Any] = None,
+        transcripts: List[Dict[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Builds structured feedback directly from extracted verbal/non-verbal metrics and transcripts."""
+        verbal = (metrics or {}).get("verbal", {})
+        non_verbal = (metrics or {}).get("non_verbal", {})
+
+        wpm = int(round(verbal.get("speech_rate_wpm", 132) or 132))
+        filler_rate = round(float(verbal.get("filler_rate_pct", 3.5) or 0.0), 1)
+        verbal_score = int(round(verbal.get("speech_score", 80) or 80))
+        pace_score = max(40, min(100, int(100 - abs(wpm - 140) * 0.6)))
+
+        eye = non_verbal.get("eye_contact", {})
+        posture = non_verbal.get("posture", {})
+        expr = non_verbal.get("expressions", {})
+        eye_score = int(eye.get("score", 78))
+        eye_pct = int(round(eye.get("percentage", 72)))
+        posture_score = int(posture.get("score", 85))
+        posture_status = posture.get("status", "Good")
+        expr_status = expr.get("status", "Professional")
+        non_verbal_score = int(round(non_verbal.get("overall_score", (eye_score + posture_score) / 2)))
+
+        total_words = sum(len((t.get("answer") or "").split()) for t in (transcripts or []))
+        has_result_words = any(
+            kw in " ".join((t.get("answer") or "").lower() for t in (transcripts or []))
+            for kw in ("result", "achieved", "improved", "reduced", "increased", "built", "led")
+        )
+        star_score = 84 if has_result_words else 68
+        clarity_score = 86 if total_words >= 30 else 72
+        relevance_score = 85 if total_words >= 15 else 70
+        content_score = int(round((star_score + clarity_score + relevance_score) / 3))
+        overall_score = int(round((verbal_score + non_verbal_score + content_score) / 3))
+
+        strengths = []
+        if verbal_score >= 75:
+            strengths.append(f"Steady speaking delivery ({wpm} WPM)")
+        if posture_score >= 75:
+            strengths.append(f"Composed posture ({posture_status})")
+        if has_result_words:
+            strengths.append("Included concrete actions and outcomes")
+        if not strengths:
+            strengths = ["Clear articulation", "Professional composure", "Direct response structure"]
+
+        improvements = []
+        if filler_rate > 4.0:
+            improvements.append({
+                "area": "Filler Words",
+                "current_score": max(40, int(100 - filler_rate * 8)),
+                "how_to_improve": f"Pause briefly between thoughts to lower your {filler_rate}% filler rate.",
+            })
+        if star_score < 80:
+            improvements.append({
+                "area": "STAR Method",
+                "current_score": star_score,
+                "how_to_improve": "End each behavioral answer with a measurable Result (metrics or impact).",
+            })
+        if eye_score < 80:
+            improvements.append({
+                "area": "Eye Contact",
+                "current_score": eye_score,
+                "how_to_improve": "Look toward the camera lens while delivering key takeaways.",
+            })
+        if not improvements:
+            improvements.append({
+                "area": "Conciseness",
+                "current_score": 82,
+                "how_to_improve": "Keep each response focused within 60–120 seconds with quantifiable impact.",
+            })
+
+        return {
+            "overall_score": overall_score,
+            "verbal_score": verbal_score,
+            "non_verbal_score": non_verbal_score,
+            "content_score": content_score,
+            "breakdown": {
+                "speech": {
+                    "pace_score": pace_score,
+                    "filler_rate": filler_rate,
+                    "confidence_score": verbal_score,
+                    "wpm": wpm,
+                    "tone": "Professional",
+                },
+                "body_language": {
+                    "eye_contact": {"score": eye_score, "percentage": eye_pct},
+                    "posture": {"score": posture_score, "status": posture_status},
+                    "facial_expressions": {"status": expr_status},
+                },
+                "content": {
+                    "relevance_score": relevance_score,
+                    "star_score": star_score,
+                    "clarity_score": clarity_score,
+                },
+            },
+            "strengths": strengths[:3],
+            "improvements": improvements,
+            "overall_summary": (
+                f"You achieved an overall score of {overall_score}% with a speaking pace of {wpm} WPM "
+                f"and {posture_status.lower()} posture. Strengthening measurable outcomes using the STAR "
+                "framework will make your answers even more persuasive."
+            ),
+        }
+
+    def _build_star_prompt(self, transcript: str, question_text: str) -> str:
+        return f"""
+        Analyze the following interview answer based on the STAR method (Situation, Task, Action, Result).
+        
+        Question: {question_text}
+        Answer: {transcript}
+        
+        Provide a JSON response with:
+        1. "star_evaluation": {{ "situation": score, "task": score, "action": score, "result": score }} (Scores 0-100)
+        2. "clarity_score": 0-100
+        3. "relevance_score": 0-100
+        4. "feedback": "Detailed qualitative feedback"
+        5. "suggestions": ["List of specific ways to improve"]
+        """
+
+    def _get_mock_analysis(self, transcript: str) -> Dict[str, Any]:
+        """Returns a heuristic STAR analysis when no LLM key is configured."""
+        word_count = len(transcript.split())
+        has_result = any(word in transcript.lower() for word in ["result", "achieved", "increased", "decreased", "outcome", "improved"])
+
+        situation_score = 80 if word_count > 35 else 62
+        result_score = 88 if has_result else 48
+        overall_score = round((situation_score + 78 + 82 + result_score) / 4)
+
+        return {
+            "overall_score": overall_score,
+            "star_evaluation": {
+                "situation": situation_score,
+                "task": 78,
+                "action": 82,
+                "result": result_score,
+            },
+            "clarity_score": 85 if word_count > 20 else 70,
+            "relevance_score": 88,
+            "feedback": "You outlined the context and actions clearly. Adding quantifiable outcomes will make the Result stronger.",
+            "suggestions": [
+                "Quantify your results with numbers, latency/time savings, or percentages.",
+                "Highlight your individual decision-making in the Action step.",
+                "Keep the Situation concise so most time goes to Action and Result.",
+            ],
+        }
+
+    async def generate_from_jd(self, jd_text: str) -> List[Dict[str, Any]]:
+        """Analyzes a job description and generates relevant interview questions."""
+        llm = self._get_llm()
+        if llm and jd_text.strip():
+            try:
+                from langchain_core.prompts import ChatPromptTemplate
+
+                prompt = ChatPromptTemplate.from_template("""
+                Generate 5 interview questions tailored to this Job Description.
+                Return strictly a JSON array of objects with keys:
+                "id" (string), "text" (string), "category" ("technical"|"behavioral"|"situational"),
+                "difficulty" ("easy"|"medium"|"hard"), "domain" (string), "time_limit" (int, seconds).
+
+                JOB DESCRIPTION:
+                {jd_text}
+                """)
+                chain = prompt | llm
+                response = await chain.ainvoke({"jd_text": jd_text})
+                parsed = self._parse_json_response(response.content)
+                if isinstance(parsed, list) and parsed:
+                    return parsed
+            except Exception as e:
+                print(f"JD question generation error: {e}")
+
+        keywords = [w for w in re.findall(r"[A-Za-z+#.]{3,}", jd_text) if len(w) <= 18]
+        focus = keywords[0] if keywords else "this role"
+        return [
+            {
+                "id": "jd-1",
+                "text": f"Walk me through a project where you applied {focus} to solve a complex production problem.",
+                "category": "technical",
+                "difficulty": "medium",
+                "domain": "custom",
+                "time_limit": 150,
+            },
+            {
+                "id": "jd-2",
+                "text": "This role requires cross-functional collaboration. Tell me about a time you aligned stakeholders with conflicting priorities.",
+                "category": "behavioral",
+                "difficulty": "medium",
+                "domain": "custom",
+                "time_limit": 150,
+            },
+            {
+                "id": "jd-3",
+                "text": "How would you design and test a scalable feature aligned with the core responsibilities in this job description?",
+                "category": "technical",
+                "difficulty": "medium",
+                "domain": "custom",
+                "time_limit": 150,
+            },
+            {
+                "id": "jd-4",
+                "text": "Describe a tight deadline you faced recently and how you prioritized quality versus speed.",
+                "category": "situational",
+                "difficulty": "medium",
+                "domain": "custom",
+                "time_limit": 150,
+            },
+            {
+                "id": "jd-5",
+                "text": "What parts of this job description match your strongest skills, and where do you expect the steepest learning curve?",
+                "category": "behavioral",
+                "difficulty": "easy",
+                "domain": "custom",
+                "time_limit": 150,
+            },
+        ]
+
+    async def generate_personalized(self, jd_text: str = "", resume_text: str = "") -> List[Dict[str, Any]]:
+        llm = self._get_llm()
+        if llm and (jd_text.strip() or resume_text.strip()):
+            try:
+                from langchain_core.prompts import ChatPromptTemplate
+
+                prompt = ChatPromptTemplate.from_template("""
+                Generate 5 personalized interview questions combining the candidate's resume and target job description.
+                Return strictly a JSON array of objects with keys:
+                "id" (string), "text" (string), "category" (string), "difficulty" (string), "domain" (string), "time_limit" (int).
+
+                JOB DESCRIPTION: {jd_text}
+                RESUME: {resume_text}
+                """)
+                chain = prompt | llm
+                response = await chain.ainvoke({"jd_text": jd_text, "resume_text": resume_text})
+                parsed = self._parse_json_response(response.content)
+                if isinstance(parsed, list) and parsed:
+                    return parsed
+            except Exception as e:
+                print(f"Personalized question generation error: {e}")
+
+        return [
+            {
+                "id": "pers-1",
+                "text": "Your background aligns closely with this role. Which past project best demonstrates your readiness for its core responsibilities?",
+                "category": "technical",
+                "difficulty": "advanced",
+                "domain": "fusion",
+                "time_limit": 150,
+            }
+        ]
+
+    async def generate_interview_questions(self, role: str) -> List[str]:
+        """Generates 5-8 relevant interview questions for a specific role."""
+        fallback = [
+            f"Tell me about a time you had to handle a difficult situation as a {role}.",
+            "Describe a project you're particularly proud of and your exact contribution.",
+            "How do you prioritize tasks under tight deadlines?",
+            f"What technical or domain strengths make you a strong fit for {role}?",
+            "Tell me about a failure or bug you shipped and what you changed afterward.",
+        ]
+        llm = self._get_llm()
+        if not llm:
+            return fallback
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template("""
+            You are an Expert Interviewer. Generate 5-8 high-quality, relevant interview questions for the role of: {role}.
+            Mix behavioral and technical/situational questions relevant to the role.
+            Output strictly as a JSON array of strings.
+            """)
+            chain = prompt | llm
+            response = await chain.ainvoke({"role": role})
+            parsed = self._parse_json_response(response.content)
+            return parsed if isinstance(parsed, list) and parsed else fallback
+        except Exception as e:
+            print(f"Question generation error: {e}")
+            return fallback
+
+    async def generate_quiz(self, topic: str, difficulty: str) -> List[Dict[str, Any]]:
+        """Generates 10 multiple choice questions for the selected topic and difficulty."""
+        llm = self._get_llm()
+        if not llm:
+            return self._get_fallback_quiz(topic, difficulty)
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            quiz_prompt = ChatPromptTemplate.from_template("""
+            You are InterviewQuizAI, an elite technical interviewer. 
+            Generate EXACTLY 10 challenging multiple choice questions about these topics: {topic}
+            Difficulty Level: {difficulty}
+
+            Output strictly a valid JSON array of objects:
+            [
+              {{
+                "id": 1,
+                "question": "The question text",
+                "options": ["A", "B", "C", "D"],
+                "correctAnswer": "The exact string of the correct option"
+              }}
+            ]
+            """)
+            chain = quiz_prompt | llm
+            response = await chain.ainvoke({"topic": topic, "difficulty": difficulty})
+            return self._parse_json_response(response.content)
+        except Exception as e:
+            print(f"Quiz generation error: {e}")
+            return self._get_fallback_quiz(topic, difficulty)
+
+    async def generate_subtopics(self, language: str) -> List[str]:
+        """Generates 8 relevant subtopics for a given language/category."""
+        llm = self._get_llm()
+        if not llm:
+            return []
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template(
+                "Generate 8 specific, popular technical sub-topics for the language/category: {language}. "
+                "Output strictly as a comma-separated list of strings."
+            )
+            chain = prompt | llm
+            response = await chain.ainvoke({"language": language})
+            return [t.strip() for t in response.content.split(",") if t.strip()]
+        except Exception as e:
+            print(f"Subtopic generation error: {e}")
+            return []
+
+    async def generate_tutorial(self, language: str) -> Dict[str, Any]:
+        """Generates a structured study guide/tutorial for a language."""
+        llm = self._get_llm()
+        if not llm:
+            return self._get_fallback_tutorial(language)
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template("""
+            You are a Technical Educator. Generate a high-quality, structured study guide for: {language}
+            Include:
+            1. "title": A catchy title
+            2. "introduction": An engaging introduction
+            3. "topics": A list of 8-10 core topics, each with "title", "content", and "example" (code snippet).
+            Output strictly in JSON format.
+            """)
+            chain = prompt | llm
+            response = await chain.ainvoke({"language": language})
+            return self._parse_json_response(response.content)
+        except Exception as e:
+            print(f"Tutorial generation error: {e}")
+            return self._get_fallback_tutorial(language)
+
+    def _get_fallback_tutorial(self, language: str) -> Dict[str, Any]:
+        return {
+            "title": f"{language} Interview Study Guide",
+            "introduction": f"Core concepts, patterns, and practical examples to help you prepare for {language} interviews.",
+            "topics": [
+                {
+                    "title": f"{language} Fundamentals & Data Structures",
+                    "content": f"Understand core types, mutability, memory references, and built-in collections in {language}. Interviewers frequently test time and space trade-offs of basic operations.",
+                    "example": f"// Core {language} example\n// Use hash maps for O(1) average lookup and arrays/lists for ordered iteration.",
+                },
+                {
+                    "title": "Error Handling & Edge Cases",
+                    "content": "Always validate empty inputs, null/undefined values, and boundary conditions before processing data.",
+                    "example": "if (!items || items.length === 0) return [];",
+                },
+                {
+                    "title": "Complexity Analysis (Big-O)",
+                    "content": "Explain both time complexity and auxiliary space complexity for every solution you propose during a technical interview.",
+                    "example": "// Two-pointer / hash-set approaches often reduce O(n^2) brute force to O(n).",
+                },
+            ],
+        }
+
+    async def generate_structured_resume(self, basic: str, edu: str, exp: str, skills: str) -> Dict[str, Any]:
+        """Converts raw user input into a structured resume JSON."""
+        llm = self._get_llm()
+        if not llm:
+            return self._get_fallback_resume(basic, edu, exp, skills)
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template("""
+            You are a professional Resume Expert. Convert the following raw user inputs into a structured, high-quality resume JSON.
+            
+            USER INPUTS:
+            - Basic Info: {basic}
+            - Education: {edu}
+            - Work Experience: {exp}
+            - Skills/Interests: {skills}
+            
+            JSON FORMAT:
+            {{
+              "name": "Full Name",
+              "phone": "Phone Number",
+              "email": "Email Address",
+              "education": [
+                {{
+                  "institution": "University Name",
+                  "location": "City, State",
+                  "degree": "Degree Title",
+                  "expected_graduation": "Month Year"
+                }}
+              ],
+              "experience": [
+                {{
+                  "company": "Company Name",
+                  "location": "City, State",
+                  "role": "Job Title",
+                  "duration": "Start - End Date",
+                  "description": ["Action bullet 1", "Action bullet 2"]
+                }}
+              ],
+              "leadership": [
+                {{
+                  "organization": "Org Name",
+                  "location": "City, State",
+                  "role": "Role Title",
+                  "duration": "Start - End Date",
+                  "description": ["Action bullet 1"]
+                }}
+              ],
+              "skills": {{
+                "computer": "Software, Languages, tools",
+                "language": "Fluent languages",
+                "interests": "Hobbies, sports"
+              }}
+            }}
+            """)
+            chain = prompt | llm
+            response = await chain.ainvoke({"basic": basic, "edu": edu, "exp": exp, "skills": skills})
+            return self._parse_json_response(response.content)
+        except Exception as e:
+            print(f"Structured resume error: {e}")
+            return self._get_fallback_resume(basic, edu, exp, skills)
+
+    def _get_fallback_resume(self, basic: str, edu: str, exp: str, skills: str) -> Dict[str, Any]:
+        name_match = re.search(r"Name:\s*([^,\n]+)", basic)
+        email_match = re.search(r"Email:\s*([^,\n]+)", basic)
+        phone_match = re.search(r"Phone:\s*([^,\n]+)", basic)
+
+        exp_bullets = [line.strip("- •").strip() for line in exp.splitlines() if line.strip()]
+        if not exp_bullets:
+            exp_bullets = ["Delivered reliable software solutions and collaborated with cross-functional teams."]
+
+        return {
+            "name": (name_match.group(1).strip() if name_match else "Candidate Name") or "Candidate Name",
+            "phone": (phone_match.group(1).strip() if phone_match else "") or "N/A",
+            "email": (email_match.group(1).strip() if email_match else "") or "candidate@example.com",
+            "education": [
+                {
+                    "institution": edu.replace("Level:", "").replace("Details:", "").strip() or "University",
+                    "location": "",
+                    "degree": "Academic Degree",
+                    "expected_graduation": "Present",
+                }
+            ],
+            "experience": [] if "No Experience" in exp else [
+                {
+                    "company": "Experience Summary",
+                    "location": "",
+                    "role": "Contributor",
+                    "duration": "Recent",
+                    "description": exp_bullets[:4],
+                }
+            ],
+            "leadership": [],
+            "skills": {
+                "computer": skills.strip() or "Python, JavaScript, SQL, Git",
+                "language": "English",
+                "interests": "Problem Solving, System Design",
+            },
+        }
+
+    def _get_fallback_quiz(self, topic: str, difficulty: str) -> List[Dict[str, Any]]:
+        """Provides realistic static questions if AI generation fails, with randomization."""
+        main_topic = topic.split(" - ")[0].split(":")[0].strip()
+
+        fallbacks = {
+            "Python": [
+                {"id": 1, "question": "What is the correct way to create a list in Python?", "options": ["list = []", "list = {}", "list = ()", "list = <>"], "correctAnswer": "list = []"},
+                {"id": 2, "question": "Which keyword is used to define a function in Python?", "options": ["func", "define", "def", "function"], "correctAnswer": "def"},
+                {"id": 3, "question": "How do you start a for loop in Python?", "options": ["for x in y:", "for x < y:", "for (x; y):", "loop x in y:"], "correctAnswer": "for x in y:"},
+                {"id": 4, "question": "What is the result of 2 ** 3?", "options": ["6", "8", "9", "5"], "correctAnswer": "8"},
+                {"id": 5, "question": "Which data type is mutable and ordered in Python?", "options": ["tuple", "frozenset", "list", "str"], "correctAnswer": "list"},
+            ],
+            "JavaScript": [
+                {"id": 1, "question": "Which keyword is used for block-scoped variables?", "options": ["var", "let", "const", "Both let and const"], "correctAnswer": "Both let and const"},
+                {"id": 2, "question": "What does '===' check?", "options": ["Value only", "Type only", "Value and Type", "Reference"], "correctAnswer": "Value and Type"},
+                {"id": 3, "question": "How do you define an arrow function?", "options": ["() => {}", "function()", "-> {}", "func =>"], "correctAnswer": "() => {}"},
+            ],
+            "TypeScript": [
+                {"id": 1, "question": "What is the primary benefit of TypeScript?", "options": ["Faster execution", "Static typing", "Smaller size", "No compiler"], "correctAnswer": "Static typing"},
+                {"id": 2, "question": "Which keyword defines an interface?", "options": ["interface", "type", "class", "struct"], "correctAnswer": "interface"},
+                {"id": 3, "question": "What does 'readonly' do in a class?", "options": ["Prevents inheritance", "Prevents modification", "Makes it static", "Hides it"], "correctAnswer": "Prevents modification"},
+                {"id": 4, "question": "How do you define a Generic in a function?", "options": ["function name<T>()", "function name(T)", "function <T>name()", "function name() as T"], "correctAnswer": "function name<T>()"},
+            ],
+            "React": [
+                {"id": 1, "question": "What is a React Hook?", "options": ["A lifecycle method", "A way to use state in functional components", "A styling tool", "A database connector"], "correctAnswer": "A way to use state in functional components"},
+                {"id": 2, "question": "Which hook is used for side effects?", "options": ["useState", "useEffect", "useContext", "useRef"], "correctAnswer": "useEffect"},
+                {"id": 3, "question": "How do you pass data to child components?", "options": ["State", "Props", "Context", "Redux"], "correctAnswer": "Props"},
+            ],
+            "DSA": [
+                {"id": 1, "question": "What is the average time complexity of searching in a Hash Table?", "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"], "correctAnswer": "O(1)"},
+                {"id": 2, "question": "Which data structure uses LIFO?", "options": ["Queue", "Stack", "Linked List", "Tree"], "correctAnswer": "Stack"},
+            ],
+            "System Design": [
+                {"id": 1, "question": "What is Load Balancing?", "options": ["Distributing traffic across servers", "Increasing server RAM", "Writing more code", "Backing up data"], "correctAnswer": "Distributing traffic across servers"},
+                {"id": 2, "question": "What does ACID stand for in databases?", "options": ["Atomicity, Consistency, Isolation, Durability", "Accuracy, Control, Integration, Data", "Always Clean In Data", "Access, Control, Identify, Delete"], "correctAnswer": "Atomicity, Consistency, Isolation, Durability"},
+            ],
+        }
+
+        pool = fallbacks.get(main_topic, [])
+        if not pool:
+            pool = [
+                {"id": 1, "question": f"In {topic} ({difficulty}), which of these is considered a core architectural pattern?", "options": ["Microservices", "Monolithic", "Event-Driven", "All of the above"], "correctAnswer": "All of the above"},
+                {"id": 2, "question": f"When scaling a {topic} application, what is the most important factor?", "options": ["User Load", "Storage", "Network Latency", "Database Consistency"], "correctAnswer": "User Load"},
+                {"id": 3, "question": f"Which principle is best for {topic} development?", "options": ["SOLID", "Keep it simple", "Test Driven", "All of the above"], "correctAnswer": "All of the above"},
+            ]
+
+        shuffled = list(pool)
+        random.shuffle(shuffled)
+        selected = [dict(item) for item in shuffled[: min(len(shuffled), 10)]]
+        for i, q in enumerate(selected):
+            q["id"] = i + 1
+        return selected
+
+    async def generate_ide_chat(self, role: str, language: str, code: str, chat_input: str, history: List[Dict[str, str]] = []) -> str:
+        """Provides AI assistant support for the coding IDE."""
+        llm = self._get_llm()
+        if not llm:
+            return (
+                f"To debug your {language} solution for a {role} interview, trace your loop/recursion "
+                "on an empty or single-element input and verify your time and space complexity. "
+                "(Set OPENROUTER_API_KEY, OPENAI_API_KEY, or GEMINI_API_KEY in web_app/backend/.env for full AI copilot responses.)"
+            )
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template("""
+            You are a professional AI Coding Copilot and Interview Mentor.
+            Candidate Role: {role}
+            Target Language: {language}
+            
+            CURRENT EDITOR CODE:
+            ```{language}
+            {code}
+            ```
+            
+            GUIDELINES:
+            1. Be friendly, encouraging, and conversational.
+            2. If there's a bug, don't just give the fix. Ask guiding questions.
+            3. Explain the "Why" behind common errors.
+            4. Focus on the interview context of a {role}.
+            
+            CONVERSATION HISTORY:
+            {history_text}
+            
+            CANDIDATE: {chat_input}
+            ASSISTANT:""")
+
+            history_text = "\n".join([f"{h['role'].capitalize()}: {h['content']}" for h in history])
+            chain = prompt | llm
+            response = await chain.ainvoke({
+                "role": role,
+                "language": language,
+                "code": code,
+                "chat_input": chat_input,
+                "history_text": history_text,
+            })
+            return response.content
+        except Exception as e:
+            print(f"IDE Chat error: {e}")
+            return "I'm having trouble connecting to the AI service right now. Try tracing edge cases like empty input or off-by-one indices while you test!"
+
+    async def analyze_resume_match(self, resume_text: str, jd_text: str) -> Dict[str, Any]:
+        """Analyzes how well a resume matches a job description."""
+        llm = self._get_llm()
+        if not llm:
+            return self._get_fallback_resume_match(resume_text, jd_text)
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            prompt = ChatPromptTemplate.from_template("""
+            You are an elite ATS (Applicant Tracking System) Specialist and Career Coach. 
+            Analyze the following Resume against the Job Description.
+            
+            JOB DESCRIPTION:
+            {jd_text}
+            
+            RESUME TEXT:
+            {resume_text}
+            
+            OUTPUT INSTRUCTIONS:
+            Return a valid JSON object with:
+            1. "match_score": 0-100 indicating alignment.
+            2. "matching_skills": ["List of skills found in both"]
+            3. "missing_skills": ["Crucial skills in JD but missing in Resume"]
+            4. "improvements": ["3 specific, actionable tips to improve this resume for this SPECIFIC JD"]
+            5. "matched_jobs": ["2-3 other job titles that would fit this resume well"]
+            6. "analysis_summary": "2 sentences of professional advice"
+            """)
+            chain = prompt | llm
+            response = await chain.ainvoke({"jd_text": jd_text, "resume_text": resume_text})
+            return self._parse_json_response(response.content)
+        except Exception as e:
+            print(f"Resume analysis error: {e}")
+            return self._get_fallback_resume_match(resume_text, jd_text)
+
+    def _get_fallback_resume_match(self, resume_text: str, jd_text: str) -> Dict[str, Any]:
+        common_skills = [
+            "Python", "JavaScript", "TypeScript", "React", "FastAPI", "Node.js",
+            "SQL", "Docker", "AWS", "Kubernetes", "Git", "Java", "C++", "Machine Learning",
+        ]
+        res_lower = resume_text.lower()
+        jd_lower = jd_text.lower()
+        in_resume = [s for s in common_skills if s.lower() in res_lower]
+        in_jd = [s for s in common_skills if s.lower() in jd_lower]
+
+        matching = [s for s in in_jd if s in in_resume] or in_resume[:4] or ["Problem Solving", "Software Development"]
+        missing = [s for s in in_jd if s not in in_resume][:5]
+        if in_jd:
+            score = max(45, min(95, int(round((len([s for s in in_jd if s in in_resume]) / len(in_jd)) * 100))))
+        else:
+            score = 72
+
+        return {
+            "match_score": score,
+            "matching_skills": matching,
+            "missing_skills": missing or ["Cloud Architecture", "System Design"],
+            "improvements": [
+                "Mirror exact technical keywords from the job description in your experience bullets.",
+                "Add quantifiable metrics (latency, accuracy, throughput, or revenue impact) to your top projects.",
+                "Move your most relevant skills for this target role near the top of your resume.",
+            ],
+            "matched_jobs": ["Software Engineer", "Full Stack Developer", "Backend Engineer"],
+            "analysis_summary": (
+                f"Your resume shows {score}% keyword alignment with the target role. "
+                "Highlighting measurable outcomes and addressing the missing JD skills will improve ATS match."
+            ),
+        }
+
+
+content_analyzer = ContentAnalyzer()
