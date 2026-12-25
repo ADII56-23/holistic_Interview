@@ -21,7 +21,7 @@ class ContentAnalyzer:
         openrouter_key = self._clean_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", ""))
         if openrouter_key:
             return ChatOpenAI(
-                model="google/gemini-2.0-flash-001",
+                model=settings.OPENROUTER_MODEL,
                 openai_api_key=openrouter_key,
                 base_url="https://openrouter.ai/api/v1",
             )

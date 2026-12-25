@@ -100,7 +100,7 @@ async def process_interviewer_response(
         model = "gpt-4o-mini"
         if not _clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", "")):
             if _clean_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", "")):
-                model = "google/gemini-2.0-flash-001"
+                model = settings.OPENROUTER_MODEL
             else:
                 model = "gemini-2.0-flash"
 

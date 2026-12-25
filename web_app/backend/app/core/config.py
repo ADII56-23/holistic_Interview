@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     # AI Keys
     OPENAI_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = "google/gemini-2.5-flash"
     GEMINI_API_KEY: str = ""
     
     class Config:
