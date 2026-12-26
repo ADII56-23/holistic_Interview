@@ -217,7 +217,6 @@ function App() {
         onClose={() => setShowAuthModal(false)}
         onContinue={handleAuthContinue}
         onOpenSignUpPage={openSignUp}
-        onOpenComingSoon={openComingSoon}
       />
 
       {view !== 'coding_copilot' && (
