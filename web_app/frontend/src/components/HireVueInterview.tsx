@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Mic,
   Video,
@@ -15,49 +15,38 @@ import {
   Brain
 } from 'lucide-react';
 import InterviewFeedback from './InterviewFeedback';
+import {
+  AudioStabilityTracker,
+  analyzeMediaPipeMetrics,
+  analyzeVideoFrameCV,
+  computeLiveConfidence,
+  createVideoAnalyzerState,
+} from '../utils/liveMetrics';
+import { SPEECH_LANGUAGE_OPTIONS, useLiveSpeech } from '../utils/useLiveSpeech';
+import { apiUrl } from '../config/api';
 
 /* ---------- MediaPipe Imports ---------- */
-import {
-  Holistic,
-  POSE_CONNECTIONS,
-  FACEMESH_TESSELATION,
-  type Results as HolisticResults
-} from '@mediapipe/holistic';
-import { drawConnectors, drawLandmarks } from '@mediapipe/drawing_utils';
+import * as mpHolistic from '@mediapipe/holistic';
+import * as mpDrawing from '@mediapipe/drawing_utils';
+import type { Results as HolisticResults } from '@mediapipe/holistic';
 
+const HolisticCtor =
+  (mpHolistic as any).Holistic ||
+  (mpHolistic as any).default?.Holistic ||
+  (typeof window !== 'undefined' ? (window as any).Holistic : undefined);
+const POSE_CONNECTIONS =
+  (mpHolistic as any).POSE_CONNECTIONS ||
+  (mpHolistic as any).default?.POSE_CONNECTIONS ||
+  [];
+const FACEMESH_TESSELATION =
+  (mpHolistic as any).FACEMESH_TESSELATION ||
+  (mpHolistic as any).default?.FACEMESH_TESSELATION ||
+  [];
+const drawConnectors =
+  (mpDrawing as any).drawConnectors || (mpDrawing as any).default?.drawConnectors;
+const drawLandmarks =
+  (mpDrawing as any).drawLandmarks || (mpDrawing as any).default?.drawLandmarks;
 
-/* ---------- Web Speech API Types ---------- */
-interface SpeechRecognitionEvent extends Event {
-  resultIndex: number;
-  results: SpeechRecognitionResultList;
-}
-
-interface SpeechRecognitionResultList {
-  length: number;
-  [index: number]: SpeechRecognitionResult;
-}
-
-interface SpeechRecognitionResult {
-  isFinal: boolean;
-  [index: number]: SpeechRecognitionAlternative;
-}
-
-interface SpeechRecognitionAlternative {
-  transcript: string;
-  confidence: number;
-}
-
-interface SpeechRecognition extends EventTarget {
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  lang: string;
-  start(): void;
-  stop(): void;
-  onresult: (e: SpeechRecognitionEvent) => void;
-  onerror: (e: any) => void;
-  onend: () => void;
-}
 
 interface HireVueInterviewProps {
   onBack: () => void;
@@ -83,9 +72,24 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
   // Real-time Visual Metrics
   const [postureStatus, setPostureStatus] = useState<"Good" | "Needs Correction">("Good");
   const [eyeContactStatus, setEyeContactStatus] = useState<"Good" | "Poor">("Good");
-  const [confidenceScore] = useState(100);
+  const [confidenceScore, setConfidenceScore] = useState(78);
+  const [voiceStabilityScore, setVoiceStabilityScore] = useState(0);
+  const [speechLanguage, setSpeechLanguage] = useState('en-US');
+
+  const eyeScoreRef = useRef(80);
+  const postureScoreRef = useRef(85);
+  const voiceClarityRef = useRef(0);
+  const speechDetectedRef = useRef(false);
+  const realVolumeRef = useRef(0);
+  const recordingStartRef = useRef(0);
+  const transcriptWordsRef = useRef(0);
+  const transcriptRef = useRef<string[]>([]);
+  const interimTextRef = useRef('');
+  const audioTrackerRef = useRef(new AudioStabilityTracker());
+  const videoStateRef = useRef(createVideoAnalyzerState());
+
+  const sessionChunksRef = useRef<Blob[]>([]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -106,7 +110,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
     const fetchQuestions = async () => {
       setIsGeneratingQuestions(true);
       try {
-        const res = await fetch(`http://localhost:8000/api/v1/questions/generate-interview?role=${encodeURIComponent(role)}`, {
+        const res = await fetch(apiUrl(`/api/v1/questions/generate-interview?role=${encodeURIComponent(role)}`), {
           method: 'POST'
         });
         if (res.ok) {
@@ -127,206 +131,157 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
     }
   }, [role]);
 
-  /* -------------------- SPEECH TO TEXT -------------------- */
-  const isSTTRunningRef = useRef(false);
-
-  useEffect(() => {
-    const SR =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
-
-    if (!SR) {
-      console.warn('Speech Recognition not supported in this browser');
-      return;
-    }
-
-    const recognition = new SR() as SpeechRecognition;
-    recognition.lang = 'en-US';
-    recognition.continuous = true; // Keep listening continuously
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    // Safe start function
-    const safeStart = () => {
-      if (isSTTRunningRef.current) {
-        console.log('STT already running, skipping start');
-        return;
-      }
-      try {
-        recognition.start();
-        isSTTRunningRef.current = true;
-        console.log('🎤 STT started');
-      } catch (e: any) {
-        console.warn('STT start error:', e.message);
-        isSTTRunningRef.current = false;
-      }
-    };
-
-    // Audio detection events for debugging
-    (recognition as any).onaudiostart = () => {
-      console.log('🎤 STT: Audio capture active');
-    };
-
-    (recognition as any).onsoundstart = () => {
-      console.log('🔊 STT: Sound detected!');
-    };
-
-    (recognition as any).onspeechstart = () => {
-      console.log('🗣️ STT: Speech detected!');
-    };
-
-    recognition.onresult = (event: SpeechRecognitionEvent) => {
-      console.log('📝 STT Result received');
-
-      let interim = '';
-      let final = '';
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const text = event.results[i][0].transcript;
-        const confidence = event.results[i][0].confidence;
-
-        if (event.results[i].isFinal) {
-          console.log('✅ Final:', text, '(confidence:', (confidence * 100).toFixed(0) + '%)');
-          final += text;
-        } else {
-          console.log('💭 Interim:', text);
-          interim += text;
-        }
-      }
-
-      if (final.trim()) {
-        setTranscript(prev => [...prev, final.trim()]);
-      }
-      setInterimText(interim);
-    };
-
-    recognition.onend = () => {
-      isSTTRunningRef.current = false;
-      console.log('� STT ended');
-
-      // Auto-restart if still recording
-      if (isRecordingRef.current) {
-        setTimeout(safeStart, 500);
-      }
-    };
-
-    recognition.onerror = (e: any) => {
-      isSTTRunningRef.current = false;
-
-      if (e.error === 'no-speech') {
-        // This is normal - just means silence, will auto-restart via onend
-        console.log('⏳ No speech detected');
-      } else if (e.error === 'aborted') {
-        console.log('🔄 STT aborted, will restart');
-      } else if (e.error === 'network') {
-        console.warn('🌐 Network error - check internet connection');
-      } else if (e.error === 'not-allowed') {
-        console.error('❌ Microphone permission denied');
-      } else {
-        console.error('❌ STT error:', e.error);
-      }
-    };
-
-    // Store reference with safeStart method
-    (recognition as any).safeStart = safeStart;
-    recognitionRef.current = recognition;
+  /* -------------------- SPEECH TO TEXT & LIVE TRANSLATION -------------------- */
+  const handleFinalSpeech = useCallback((text: string) => {
+    setTranscript((prev) => {
+      const next = [...prev, text];
+      transcriptRef.current = next;
+      return next;
+    });
   }, []);
 
-  /* -------------------- MEDIAPIPE HOLISTIC -------------------- */
+  const handleInterimSpeech = useCallback((text: string) => {
+    interimTextRef.current = text;
+    setInterimText(text);
+  }, []);
+
+  const { startSpeech, stopSpeech, sttHint } = useLiveSpeech({
+    languageId: speechLanguage,
+    onFinalText: handleFinalSpeech,
+    onInterimText: handleInterimSpeech,
+    getAudioLevel: () => realVolumeRef.current,
+  });
+
+  useEffect(() => {
+    const words = `${transcript.join(' ')} ${interimText}`.trim().split(/\s+/).filter(Boolean).length;
+    transcriptWordsRef.current = words;
+  }, [transcript, interimText]);
+
+  /* -------------------- MEDIAPIPE HOLISTIC + LIVE CV METRICS -------------------- */
   useEffect(() => {
     if (step !== 'interview') return;
 
-    let holistic: Holistic | null = null;
+    let holistic: any = null;
     let animationFrameId: number;
+    let mpReceivedResults = false;
+    videoStateRef.current = createVideoAnalyzerState();
+
+    const updateConfidence = () => {
+      const elapsedSec = recordingStartRef.current
+        ? Math.max(1, (Date.now() - recordingStartRef.current) / 1000)
+        : 1;
+      const liveWpm = isRecordingRef.current ? (transcriptWordsRef.current / elapsedSec) * 60 : 0;
+      const computed = computeLiveConfidence({
+        eyeContact: eyeScoreRef.current,
+        posture: postureScoreRef.current,
+        voiceScore: voiceClarityRef.current,
+        speechDetected: isRecordingRef.current && speechDetectedRef.current,
+        wordCount: transcriptWordsRef.current,
+        liveWpm,
+      });
+      setConfidenceScore(computed);
+    };
 
     const onResults = (results: HolisticResults) => {
       if (!canvasRef.current || !videoRef.current) return;
       const ctx = canvasRef.current.getContext('2d');
       if (!ctx) return;
 
-      // Match canvas size to video
-      canvasRef.current.width = videoRef.current.videoWidth;
-      canvasRef.current.height = videoRef.current.videoHeight;
+      mpReceivedResults = true;
+
+      if (videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+        canvasRef.current.width = videoRef.current.videoWidth;
+        canvasRef.current.height = videoRef.current.videoHeight;
+      }
 
       ctx.save();
       ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
 
-      // 1. Draw Pose
-      drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, { color: 'rgba(255,255,255,0.5)', lineWidth: 1 });
-      drawLandmarks(ctx, results.poseLandmarks, { color: 'rgba(255,165,0,0.8)', lineWidth: 2, radius: 3 });
-
-      // 2. Draw Face Mesh (Subtle)
-      drawConnectors(ctx, results.faceLandmarks, FACEMESH_TESSELATION, { color: 'rgba(255,255,255,0.1)', lineWidth: 1 });
-
-      // 3. Real-time Metrics Calculation
-      if (results.poseLandmarks) {
-        // Posture: Check shoulder alignment (landmarks 11 & 12)
-        const leftShoulder = results.poseLandmarks[11];
-        const rightShoulder = results.poseLandmarks[12];
-
-        if (leftShoulder && rightShoulder) {
-          const shoulderSlope = Math.abs(leftShoulder.y - rightShoulder.y);
-          // If slope > 0.05, shoulders are uneven
-          if (shoulderSlope > 0.05) setPostureStatus("Needs Correction");
-          else setPostureStatus("Good");
-        }
+      if (drawConnectors && results.poseLandmarks) {
+        drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS, { color: 'rgba(255,255,255,0.5)', lineWidth: 1 });
+      }
+      if (drawLandmarks && results.poseLandmarks) {
+        drawLandmarks(ctx, results.poseLandmarks, { color: 'rgba(255,165,0,0.8)', lineWidth: 2, radius: 3 });
+      }
+      if (drawConnectors && results.faceLandmarks) {
+        drawConnectors(ctx, results.faceLandmarks, FACEMESH_TESSELATION, { color: 'rgba(255,255,255,0.1)', lineWidth: 1 });
       }
 
-      if (results.faceLandmarks) {
-        // Eye Contact: approximate by face orientation (nose tip at index 1)
-        const nose = results.faceLandmarks[1];
-        if (nose) {
-          // Check if nose is roughly centered (0.4 to 0.6)
-          if (nose.x > 0.4 && nose.x < 0.6 && nose.y > 0.2 && nose.y < 0.8) {
-            setEyeContactStatus("Good");
-          } else {
-            setEyeContactStatus("Poor");
-          }
-        }
-      } else {
-        setEyeContactStatus("Poor"); // No face detected
-      }
+      const visual = analyzeMediaPipeMetrics(results as any, videoStateRef.current);
+      eyeScoreRef.current = visual.eyeContact;
+      postureScoreRef.current = visual.posture;
+      setEyeContactStatus(visual.eyeStatus);
+      setPostureStatus(visual.postureStatus);
 
+      updateConfidence();
       ctx.restore();
     };
 
+    const offscreen = document.createElement('canvas');
+    offscreen.width = 120;
+    offscreen.height = 90;
+    const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
+
+    const fallbackInterval = window.setInterval(() => {
+      if (mpReceivedResults || !videoRef.current || videoRef.current.readyState < 2 || !offCtx) {
+        if (mpReceivedResults) updateConfidence();
+        return;
+      }
+
+      try {
+        const visual = analyzeVideoFrameCV(videoRef.current, offCtx, offscreen, videoStateRef.current);
+        eyeScoreRef.current = visual.eyeContact;
+        postureScoreRef.current = visual.posture;
+        setEyeContactStatus(visual.eyeStatus);
+        setPostureStatus(visual.postureStatus);
+        updateConfidence();
+      } catch {
+        // ignore canvas errors
+      }
+    }, 350);
+
     const initHolistic = async () => {
-      holistic = new Holistic({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`
-      });
+      if (!HolisticCtor) return;
+      try {
+        holistic = new HolisticCtor({
+          locateFile: (file: string) => `https://cdn.jsdelivr.net/npm/@mediapipe/holistic/${file}`
+        });
 
-      holistic.setOptions({
-        modelComplexity: 1,
-        smoothLandmarks: true,
-        enableSegmentation: false,
-        smoothSegmentation: false,
-        refineFaceLandmarks: true,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-      });
+        holistic.setOptions({
+          modelComplexity: 1,
+          smoothLandmarks: true,
+          enableSegmentation: false,
+          smoothSegmentation: false,
+          refineFaceLandmarks: true,
+          minDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
 
-      holistic.onResults(onResults);
-      await holistic.initialize();
+        holistic.onResults(onResults);
+        await holistic.initialize();
 
-      // Start processing loop
-      const processFrame = async () => {
-        if (videoRef.current && videoRef.current.readyState >= 2) {
-          try {
-            await holistic?.send({ image: videoRef.current });
-          } catch (e) {
-            // ignore frame errors
+        const processFrame = async () => {
+          if (videoRef.current && videoRef.current.readyState >= 2) {
+            try {
+              await holistic?.send({ image: videoRef.current });
+            } catch {
+              // ignore frame errors
+            }
           }
-        }
-        animationFrameId = requestAnimationFrame(processFrame);
-      };
-      processFrame();
+          animationFrameId = requestAnimationFrame(processFrame);
+        };
+        processFrame();
+      } catch (err) {
+        console.warn('MediaPipe Holistic unavailable, using live video fallback:', err);
+      }
     };
 
     initHolistic();
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
-      holistic?.close();
+      clearInterval(fallbackInterval);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      holistic?.close?.();
     };
   }, [step]);
 
@@ -429,28 +384,30 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
 
 
     return () => {
+      stopSpeech();
       if (activeStream) {
         activeStream.getTracks().forEach(t => t.stop());
       }
       streamRef.current = null;
     };
-  }, [step]);
+  }, [step, stopSpeech]);
 
-  /* -------------------- VOLUME DETECTION -------------------- */
+  /* -------------------- VOLUME & VOICE STABILITY DETECTION -------------------- */
   useEffect(() => {
     if (!isRecording || !analyserRef.current) {
       setRealVolume(0);
+      realVolumeRef.current = 0;
+      setVoiceStabilityScore(0);
+      voiceClarityRef.current = 0;
+      speechDetectedRef.current = false;
+      audioTrackerRef.current.reset();
       return;
     }
 
-    console.log('Volume detection starting, analyser ready:', !!analyserRef.current);
     const analyser = analyserRef.current;
-
-    // Use time-domain data for reliable audio detection
     const bufferLength = analyser.fftSize;
     const dataArray = new Uint8Array(bufferLength);
     let raf: number;
-    let frameCount = 0;
 
     const loop = () => {
       if (!analyserRef.current) {
@@ -458,32 +415,26 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
         return;
       }
 
-      // Get time-domain data (waveform)
       analyser.getByteTimeDomainData(dataArray);
+      const elapsedSec = recordingStartRef.current
+        ? Math.max(1, (Date.now() - recordingStartRef.current) / 1000)
+        : 1;
+      const liveWpm = (transcriptWordsRef.current / elapsedSec) * 60;
+      const stats = audioTrackerRef.current.updateFromTimeDomain(
+        dataArray,
+        liveWpm,
+        transcriptWordsRef.current
+      );
 
-      // Calculate RMS (Root Mean Square) for volume
-      let sumSquares = 0;
-      for (let i = 0; i < bufferLength; i++) {
-        const normalized = (dataArray[i] - 128) / 128; // Normalize to -1 to 1
-        sumSquares += normalized * normalized;
-      }
-      const rms = Math.sqrt(sumSquares / bufferLength);
-
-      // Scale up significantly for UI display (microphone levels are typically low)
-      const scaledVolume = Math.min(100, Math.round(rms * 500));
-
-      // Debug log every 60 frames (~1 second)
-      frameCount++;
-      if (frameCount % 60 === 0) {
-        console.log('Audio RMS:', rms.toFixed(4), 'Scaled volume:', scaledVolume, 'Raw sample:', dataArray[0]);
-      }
-
-      setRealVolume(scaledVolume);
+      realVolumeRef.current = stats.volume;
+      speechDetectedRef.current = stats.speechDetected;
+      voiceClarityRef.current = stats.voiceClarity;
+      setRealVolume(stats.volume);
+      setVoiceStabilityScore(stats.voiceStability);
       raf = requestAnimationFrame(loop);
     };
 
-    // Small delay to ensure analyser is fully ready
-    const timeoutId = setTimeout(loop, 100);
+    const timeoutId = setTimeout(loop, 80);
 
     return () => {
       clearTimeout(timeoutId);
@@ -503,10 +454,12 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
   const startMedia = async () => {
     if (isRecordingRef.current) return;
 
-    // Set refs first, but don't trigger re-render yet
     isRecordingRef.current = true;
+    recordingStartRef.current = Date.now();
     setTranscript([]);
+    transcriptRef.current = [];
     setInterimText('');
+    interimTextRef.current = '';
 
     if (!streamRef.current) {
       isRecordingRef.current = false;
@@ -514,83 +467,50 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
     }
 
     try {
-      // Validate audio tracks exist
       const audioTracks = streamRef.current.getAudioTracks();
-      console.log('Audio tracks available:', audioTracks.length, audioTracks.map(t => ({ label: t.label, enabled: t.enabled, muted: t.muted })));
-
       if (audioTracks.length === 0) {
-        console.error('No audio tracks found in stream!');
         alert('No microphone detected. Please ensure your microphone is connected and permissions are granted.');
         isRecordingRef.current = false;
         return;
       }
 
-      // 1. Audio Pipeline initialization - MUST complete before setIsRecording
       const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
-      // Remove sampleRate constraint to avoid conflicts with Windows default (often 48k)
       const audioCtx = new AudioCtx();
-
-      // Chrome requirement: Resume context on user action
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
-      console.log('AudioContext state:', audioCtx.state, 'sampleRate:', audioCtx.sampleRate);
 
       const source = audioCtx.createMediaStreamSource(streamRef.current);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512; // Better frequency resolution
-      analyser.smoothingTimeConstant = 0.3; // More responsive
-      analyser.minDecibels = -90;
-      analyser.maxDecibels = -10;
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.3;
 
-      // Keep pipeline hot with silent connection to destination
       const silentGain = audioCtx.createGain();
       silentGain.gain.value = 0;
       source.connect(analyser);
       analyser.connect(silentGain);
       silentGain.connect(audioCtx.destination);
 
-      // Store refs BEFORE triggering state update
       audioContextRef.current = audioCtx;
       analyserRef.current = analyser;
-      console.log('Audio analyser initialized, frequencyBinCount:', analyser.frequencyBinCount);
 
-      // NOW trigger the recording state - analyser is ready!
       setIsRecording(true);
+      startSpeech(streamRef.current);
 
-      // 2. Start Speech Recognition (with longer delay for stability)
-      setTimeout(() => {
-        if (recognitionRef.current) {
-          const recognition = recognitionRef.current as any;
-          if (recognition.safeStart) {
-            recognition.safeStart();
-          } else {
-            try {
-              recognition.start();
-              console.log('Speech recognition started');
-            } catch (e) {
-              console.warn("STT start error:", e);
-            }
+      try {
+        const recorder = new MediaRecorder(streamRef.current, { mimeType: 'video/webm' });
+        chunksRef.current = [];
+        recorder.ondataavailable = e => {
+          if (e.data.size > 0) {
+            chunksRef.current.push(e.data);
+            sessionChunksRef.current.push(e.data);
           }
-        }
-      }, 800);
-
-      // 3. Start MediaRecorder with stagger delay (avoids mic conflicts)
-      setTimeout(() => {
-        if (!isRecordingRef.current) return;
-        try {
-          const recorder = new MediaRecorder(streamRef.current!, { mimeType: 'video/webm' });
-          chunksRef.current = [];
-          recorder.ondataavailable = e => {
-            if (e.data.size > 0) chunksRef.current.push(e.data);
-          };
-          recorder.start(1000);
-          mediaRecorderRef.current = recorder;
-        } catch (e) {
-          console.error("MediaRecorder start failed:", e);
-        }
-      }, 500);
-
+        };
+        recorder.start(1000);
+        mediaRecorderRef.current = recorder;
+      } catch (e) {
+        console.error("MediaRecorder start failed:", e);
+      }
     } catch (err) {
       console.error("Recording init failed:", err);
       isRecordingRef.current = false;
@@ -601,22 +521,29 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
   /* -------------------- STOP RECORDING -------------------- */
   const stopMedia = () => {
     isRecordingRef.current = false;
-    isSTTRunningRef.current = false; // Reset STT state
     setIsRecording(false);
 
-    recognitionRef.current?.stop();
-    mediaRecorderRef.current?.stop();
+    stopSpeech();
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
 
-    if (audioContextRef.current) {
+    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       audioContextRef.current.close().catch(() => { });
     }
 
-    if (interimText.trim()) {
-      setTranscript(prev => [...prev, interimText.trim()]);
+    const flushed = interimTextRef.current.trim();
+    const combined = flushed ? [...transcriptRef.current, flushed] : transcriptRef.current;
+    if (flushed) {
+      transcriptRef.current = combined;
+      setTranscript(combined);
     }
 
-    // Save this question's data
-    const finalAnswer = [...transcript, interimText].join(' ').trim() || "(No speech detected)";
+    const finalAnswer = combined.join(' ').trim() || "(No speech detected)";
     setAllTranscripts(prev => [
       ...prev,
       {
@@ -625,6 +552,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
       }
     ]);
 
+    interimTextRef.current = '';
     setInterimText('');
   };
 
@@ -660,7 +588,7 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
         const lastEntry = allTranscripts[allTranscripts.length - 1];
         // Ensure it matches current question
         if (lastEntry.question === questions[currentQuestionIdx]) {
-          const res = await fetch('http://localhost:8000/api/v1/questions/analyze-answer', {
+          const res = await fetch(apiUrl('/api/v1/questions/analyze-answer'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -697,15 +625,23 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
     setIsAnalyzing(true);
 
     try {
-      const videoBlob = new Blob(chunksRef.current, { type: 'video/webm' });
+      const combinedChunks = sessionChunksRef.current.length > 0 ? sessionChunksRef.current : chunksRef.current;
+      const videoBlob = new Blob(combinedChunks, { type: 'video/webm' });
       const videoFile = new File([videoBlob], 'interview.webm', { type: 'video/webm' });
 
       const formData = new FormData();
       formData.append('file', videoFile);
       formData.append('role', role);
       formData.append('transcripts', JSON.stringify(allTranscripts));
+      formData.append('live_metrics', JSON.stringify({
+        eyeContact: eyeScoreRef.current,
+        posture: postureScoreRef.current,
+        confidence: confidenceScore,
+        voiceStability: voiceStabilityScore,
+        clarity: voiceClarityRef.current,
+      }));
 
-      const response = await fetch('http://localhost:8000/api/v1/analysis/analyze-video', {
+      const response = await fetch(apiUrl('/api/v1/analysis/analyze-video'), {
         method: 'POST',
         body: formData
       });
@@ -874,9 +810,27 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
               <h2 className="text-base sm:text-lg font-black text-slate-900 mb-6 leading-snug">{questions[currentQuestionIdx]}</h2>
 
               <div className="flex-1 bg-slate-50/50 rounded-[2rem] p-6 overflow-y-auto border border-slate-100 relative shadow-inner">
-                <div className={`absolute top-4 right-4 flex items-center gap-1.5 px-2 py-1 bg-white/90 backdrop-blur-sm rounded-md shadow-sm z-10 ${isRecording ? 'opacity-100' : 'opacity-0'}`}>
-                  <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-ping"></div>
-                  <span className="text-[8px] font-black text-slate-600 uppercase tracking-widest leading-none">Scanning Voice</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className={`flex items-center gap-1.5 px-2.5 py-1 bg-white/90 backdrop-blur-sm rounded-md shadow-sm ${isRecording ? 'opacity-100' : 'opacity-60'}`}>
+                    <div className={`w-1.5 h-1.5 rounded-full ${isRecording ? 'bg-orange-500 animate-ping' : 'bg-slate-300'}`}></div>
+                    <span className="text-[9px] font-black text-slate-600 uppercase tracking-wider leading-none">
+                      {isRecording ? (sttHint || 'Scanning Voice') : 'Live Transcription'}
+                    </span>
+                  </div>
+                  <select
+                    aria-label="Transcription or live English translation language"
+                    value={speechLanguage}
+                    onChange={(e) => setSpeechLanguage(e.target.value)}
+                    disabled={isRecording}
+                    className="text-[10px] font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-slate-400 disabled:opacity-60"
+                    title="Select spoken language or live translation to English"
+                  >
+                    {SPEECH_LANGUAGE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="space-y-4">
@@ -956,10 +910,10 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
                     <div className="space-y-1.5">
                       <div className="flex justify-between items-center">
                         <span className="text-xs font-bold text-slate-300">Voice Stability</span>
-                        <span className="text-[10px] font-mono text-orange-400">{realVolume > 0 ? realVolume : 0}%</span>
+                        <span className="text-[10px] font-mono text-orange-400">{voiceStabilityScore}%</span>
                       </div>
                       <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-orange-500 to-red-500 transition-all duration-100 ease-out" style={{ width: `${Math.min(100, realVolume * 2)}%` }}></div>
+                        <div className="h-full bg-gradient-to-r from-orange-500 to-emerald-400 transition-all duration-300 ease-out" style={{ width: `${voiceStabilityScore}%` }}></div>
                       </div>
                     </div>
                   </div>

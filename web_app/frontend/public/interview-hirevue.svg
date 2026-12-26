@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <!-- Main window -->
+  <rect x="28" y="32" width="264" height="176" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <line x1="28" y1="62" x2="292" y2="62" stroke="#E2E8F0" stroke-width="1.5"/>
+  <rect x="44" y="42" width="68" height="10" rx="5" fill="#475569"/>
+  <circle cx="268" cy="47" r="5" fill="#94A3B8"/>
+  <circle cx="252" cy="47" r="5" fill="#CBD5E1"/>
+
+  <!-- Recorded video frame -->
+  <rect x="44" y="76" width="128" height="114" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <circle cx="108" cy="112" r="18" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+  <path d="M78 160C78 144 91.4 134 108 134C124.6 134 138 144 138 160" fill="#E2E8F0" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+  <!-- Audio waveform -->
+  <rect x="58" y="170" width="4" height="8" rx="2" fill="#475569"/>
+  <rect x="66" y="166" width="4" height="16" rx="2" fill="#475569"/>
+  <rect x="74" y="169" width="4" height="10" rx="2" fill="#64748B"/>
+  <rect x="82" y="164" width="4" height="20" rx="2" fill="#475569"/>
+  <rect x="90" y="168" width="4" height="12" rx="2" fill="#64748B"/>
+  <rect x="98" y="166" width="4" height="16" rx="2" fill="#475569"/>
+  <rect x="106" y="170" width="4" height="8" rx="2" fill="#94A3B8"/>
+  <rect x="114" y="167" width="4" height="14" rx="2" fill="#64748B"/>
+  <rect x="122" y="165" width="4" height="18" rx="2" fill="#475569"/>
+  <rect x="130" y="169" width="4" height="10" rx="2" fill="#94A3B8"/>
+  <rect x="138" y="168" width="4" height="12" rx="2" fill="#64748B"/>
+  <rect x="146" y="170" width="4" height="8" rx="2" fill="#94A3B8"/>
+
+  <!-- Metrics panel -->
+  <rect x="184" y="76" width="92" height="114" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <line x1="196" y1="92" x2="246" y2="92" stroke="#475569" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Bar 1 -->
+  <rect x="196" y="106" width="68" height="7" rx="3.5" fill="#E2E8F0"/>
+  <rect x="196" y="106" width="54" height="7" rx="3.5" fill="#475569"/>
+  <!-- Bar 2 -->
+  <rect x="196" y="124" width="68" height="7" rx="3.5" fill="#E2E8F0"/>
+  <rect x="196" y="124" width="42" height="7" rx="3.5" fill="#64748B"/>
+  <!-- Bar 3 -->
+  <rect x="196" y="142" width="68" height="7" rx="3.5" fill="#E2E8F0"/>
+  <rect x="196" y="142" width="60" height="7" rx="3.5" fill="#475569"/>
+  <!-- Score pill -->
+  <rect x="196" y="160" width="68" height="18" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+  <circle cx="208" cy="169" r="3.5" fill="#475569"/>
+  <line x1="217" y1="169" x2="252" y2="169" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+</svg>

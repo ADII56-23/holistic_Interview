@@ -1,4 +1,4 @@
-from fastapi import FastAPI 
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.models.database import engine, Base, SessionLocal, ensure_user_profile_columns
@@ -12,7 +12,8 @@ app = FastAPI(
     title="Holistic Interview Intelligence API",
     description="Backend API for AI-powered interview analysis",
     version="1.0.0",
-) # Reload triggered
+)
+
 
 @app.on_event("startup")
 def startup_event():
@@ -22,22 +23,30 @@ def startup_event():
     finally:
         db.close()
 
-# Set up CORS
+
+# Set up CORS from environment configuration (supports both local dev and production origins)
+_cors_origins = settings.cors_origins_list
+_allow_all_origins = _cors_origins == ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify the frontend URL
-    allow_credentials=True,
+    allow_origins=["*"] if _allow_all_origins else _cors_origins,
+    allow_credentials=not _allow_all_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
 @app.get("/")
+@app.get("/health")
 async def health_check():
     return {
         "status": "online",
         "message": "Holistic Interview Intelligence API is running",
-        "version": "1.0.0"
+        "environment": settings.ENVIRONMENT,
+        "version": "1.0.0",
     }
+
 
 # Include routers
 from app.api.routes import interviews, questions, users, voice, ide, resumes, analysis

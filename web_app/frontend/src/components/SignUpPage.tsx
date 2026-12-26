@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiUrl } from '../config/api';
 import {
   ArrowLeft,
   Eye,
@@ -85,7 +86,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
 
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:8000/api/v1/users/signup', {
+      const res = await fetch(apiUrl('/api/v1/users/signup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

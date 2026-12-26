@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Eye, EyeOff, Github, Chrome, Gitlab } from 'lucide-react';
+import { apiUrl } from '../config/api';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -43,7 +44,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
         const formData = new URLSearchParams();
         formData.append('username', email.trim());
         formData.append('password', password);
-        const res = await fetch('http://localhost:8000/api/v1/users/login', {
+        const res = await fetch(apiUrl('/api/v1/users/login'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formData.toString()
@@ -60,7 +61,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
         }
         onContinue(email.trim());
       } else {
-        const res = await fetch('http://localhost:8000/api/v1/users/signup', {
+        const res = await fetch(apiUrl('/api/v1/users/signup'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: email.trim(), password })
@@ -71,7 +72,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
             const formData = new URLSearchParams();
             formData.append('username', email.trim());
             formData.append('password', password);
-            const loginRes = await fetch('http://localhost:8000/api/v1/users/login', {
+            const loginRes = await fetch(apiUrl('/api/v1/users/login'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
               body: formData.toString()

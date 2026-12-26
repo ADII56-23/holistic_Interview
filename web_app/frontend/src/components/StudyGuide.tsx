@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, BookOpen, ChevronRight, Code2, Sparkles, MessageSquare, Share2, Printer } from 'lucide-react';
+import { apiUrl } from '../config/api';
 
 interface Topic {
   title: string;
@@ -27,7 +28,7 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
     const fetchTutorial = async () => {
       setLoading(true);
       try {
-        const response = await fetch(`http://localhost:8000/api/v1/questions/tutorial?language=${encodeURIComponent(language)}`);
+        const response = await fetch(apiUrl(`/api/v1/questions/tutorial?language=${encodeURIComponent(language)}`));
         const result = await response.json();
         setData(result);
       } catch (error) {
@@ -70,11 +71,10 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
             <button
               key={idx}
               onClick={() => setActiveTopicIdx(idx)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
-                activeTopicIdx === idx
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${activeTopicIdx === idx
+                ? 'bg-blue-600 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
             >
               {idx + 1}. {topic.title}
             </button>

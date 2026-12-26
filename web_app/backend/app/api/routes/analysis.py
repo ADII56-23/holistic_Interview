@@ -14,6 +14,43 @@ from app.services.speech_analysis import speech_analyzer
 router = APIRouter()
 
 
+@router.post("/transcribe-chunk")
+async def transcribe_audio_chunk(
+    file: UploadFile = File(...),
+    language: str = Form("auto"),
+    task: str = Form("transcribe"),
+):
+    """
+    Transcribes or translates (to English) a short live microphone chunk via Whisper.
+    """
+    file_id = str(uuid.uuid4())
+    temp_dir = os.path.join(settings.UPLOAD_DIR, "temp")
+    os.makedirs(temp_dir, exist_ok=True)
+
+    ext = os.path.splitext(file.filename or "")[1] or ".webm"
+    clip_path = os.path.join(temp_dir, f"chunk_{file_id}{ext}")
+
+    try:
+        with open(clip_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+
+        if os.path.getsize(clip_path) < 256:
+            return {"text": "", "language": language, "rms": 0.0}
+
+        result = speech_analyzer.transcribe_audio_chunk(
+            clip_path,
+            language=None if language == "auto" else language,
+            task=task,
+        )
+        return result
+    except Exception as e:
+        print(f"Chunk transcription warning: {e}")
+        return {"text": "", "language": language, "rms": 0.0, "warning": str(e)}
+    finally:
+        if os.path.exists(clip_path):
+            os.remove(clip_path)
+
+
 @router.post("/analyze-video")
 async def analyze_video(
     role: str = Form("Software Engineer"),

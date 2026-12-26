@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 export interface AvatarPreset {
   id: string;
@@ -35,7 +35,29 @@ const SIZE_CLASSES: Record<NonNullable<AvatarBadgeProps['size']>, string> = {
 };
 
 const AvatarBadge: React.FC<AvatarBadgeProps> = ({ avatarId, size = 'sm', className = '' }) => {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [avatarId]);
+
+  const isCustomImage = Boolean(avatarId && (avatarId.startsWith('data:image/') || avatarId.startsWith('http')));
   const preset = AVATAR_PRESETS.find((a) => a.id === avatarId) || AVATAR_PRESETS[0];
+
+  if (isCustomImage && avatarId && !imgError) {
+    return (
+      <div
+        className={`${SIZE_CLASSES[size]} rounded-full bg-slate-100 border border-slate-200 overflow-hidden inline-flex items-center justify-center shrink-0 ${className}`}
+      >
+        <img
+          src={avatarId}
+          alt="Profile avatar"
+          className="w-full h-full object-cover"
+          onError={() => setImgError(true)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div

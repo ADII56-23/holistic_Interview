@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import { apiUrl } from '../config/api';
 import {
   ArrowLeft,
   Sparkles,
@@ -89,7 +90,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
     };
 
     try {
-      const response = await fetch('http://localhost:8000/api/v1/resumes/generate', {
+      const response = await fetch(apiUrl('/api/v1/resumes/generate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(apiPayload)

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Mic, Square, Clock, BarChart3, AlertCircle } from 'lucide-react';
 import InterviewFeedback from './InterviewFeedback';
+import { apiUrl } from '../config/api';
 
 const InterviewRecorder: React.FC = () => {
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -119,7 +120,7 @@ const InterviewRecorder: React.FC = () => {
       formData.append('file', uploadedBlob, 'recording.webm');
       formData.append('role', 'Candidate'); // Default role for standard recorder
 
-      const response = await fetch('http://localhost:8000/api/v1/analysis/analyze-video', {
+      const response = await fetch(apiUrl('/api/v1/analysis/analyze-video'), {
         method: 'POST',
         body: formData
       });

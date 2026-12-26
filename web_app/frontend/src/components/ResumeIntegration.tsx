@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ArrowLeft
 } from 'lucide-react';
+import { API_BASE_URL, apiUrl } from '../config/api';
 
 interface ResumeIntegrationProps {
   onBack: () => void;
@@ -50,7 +51,7 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({ onBack, selectedJ
       formData.append('file', file);
       formData.append('jd_text', selectedJD || "General Software Engineering Role");
 
-      const response = await fetch('http://localhost:8000/api/v1/resumes/analyze-match', {
+      const response = await fetch(apiUrl('/api/v1/resumes/analyze-match'), {
         method: 'POST',
         body: formData,
       });
@@ -70,7 +71,7 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({ onBack, selectedJ
     } catch (error: any) {
       console.error("Match analysis failed:", error);
       setIsUploading(false);
-      alert(`Analysis failed: ${error.message || "Unknown error"}. Check if the backend is running at http://localhost:8000`);
+      alert(`Analysis failed: ${error.message || "Unknown error"}. Check if the backend is running at ${API_BASE_URL}`);
     }
   };
 

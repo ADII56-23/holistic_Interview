@@ -5,10 +5,14 @@ from datetime import datetime
 import uuid
 from app.core.config import settings
 
-# SQLite Setup
-engine = create_engine(
-    settings.SQLALCHEMY_DATABASE_URI, connect_args={"check_same_thread": False}
-)
+# Normalize legacy postgres:// URLs (used by some hosting providers) and set SQLite args only when needed
+_db_url = settings.SQLALCHEMY_DATABASE_URI.strip()
+if _db_url.startswith("postgres://"):
+    _db_url = _db_url.replace("postgres://", "postgresql://", 1)
+
+_connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
+
+engine = create_engine(_db_url, connect_args=_connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 

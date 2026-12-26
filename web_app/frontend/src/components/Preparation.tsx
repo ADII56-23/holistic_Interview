@@ -23,7 +23,7 @@ const Preparation: React.FC<PreparationProps> = ({ onBack, onStartInterview, onR
       description: 'A reliable choice that works well in nearly all scenarios.',
       tag: 'Best for most interviews',
       icon: <Monitor className="w-12 h-12" />,
-      image: "https://illustrations.popsy.co/gray/remote-work.svg"
+      image: "/interview-general.svg"
     },
     {
       id: 'hirevue',
@@ -31,7 +31,7 @@ const Preparation: React.FC<PreparationProps> = ({ onBack, onStartInterview, onR
       description: 'Explainable AI assessment of WPM, filler usage, pitch variance, and volume stability.',
       tag: 'Premium AI Inference',
       icon: <MessageSquare className="w-12 h-12" />,
-      image: "https://illustrations.popsy.co/gray/web-design.svg"
+      image: "/interview-hirevue.svg"
     },
     {
       id: 'phone',
@@ -39,7 +39,7 @@ const Preparation: React.FC<PreparationProps> = ({ onBack, onStartInterview, onR
       description: 'Listens to the call and delivers fast, relevant response suggestions on the fly.',
       tag: 'For Audio-only Interviews',
       icon: <Phone className="w-12 h-12" />,
-      image: "https://illustrations.popsy.co/gray/communication.svg"
+      image: "/interview-phone.svg"
     }
   ];
 
@@ -89,7 +89,7 @@ const Preparation: React.FC<PreparationProps> = ({ onBack, onStartInterview, onR
               }`}
           >
             <div className="aspect-[4/3] mb-5 rounded-xl bg-slate-50 flex items-center justify-center p-4 border border-slate-100 overflow-hidden">
-              <img src={type.image} alt={type.title} className="w-full h-full object-contain grayscale opacity-80 group-hover:opacity-100 transition-opacity" />
+              <img src={type.image} alt={type.title} className="w-full h-full object-contain opacity-90 group-hover:opacity-100 transition-opacity" />
             </div>
 
             <div className="text-center space-y-1.5">

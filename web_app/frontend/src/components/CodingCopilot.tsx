@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
+import { apiUrl } from '../config/api';
 import {
   Terminal as TerminalIcon,
   Send,
@@ -133,7 +134,7 @@ else:
     setIsTyping(true);
 
     try {
-      const response = await axios.post('http://localhost:8000/api/v1/ide/chat', {
+      const response = await axios.post(apiUrl('/api/v1/ide/chat'), {
         role,
         language,
         code,

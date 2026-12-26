@@ -1,0 +1,21 @@
+{
+  "name": "FirstInterview — AI Mock Interview & Career Prep",
+  "short_name": "FirstInterview",
+  "description": "Practice AI mock interviews with live confidence analysis, vocal & facial delivery metrics, technical quizzes, and an ATS-friendly AI resume builder.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/hero-illustration.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

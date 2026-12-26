@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { RetellWebClient } from 'retell-client-js-sdk';
 import axios from 'axios';
+import { apiUrl } from '../config/api';
 import {
   Phone,
   PhoneOff,
@@ -99,7 +100,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({ role = "Software Engine
 
     setLoading(true);
     try {
-      const response = await axios.post('http://localhost:8000/api/v1/voice/register-call', {
+      const response = await axios.post(apiUrl('/api/v1/voice/register-call'), {
         interviewer_id: 'default',
         dynamic_data: {
           role: role,

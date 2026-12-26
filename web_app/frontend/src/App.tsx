@@ -35,11 +35,16 @@ import AuthModal from './components/AuthModal'
 import SignUpPage from './components/SignUpPage'
 import ProfilePage, { type CandidateProfile } from './components/ProfilePage'
 import AvatarBadge from './components/AvatarBadge'
+import NotFoundPage from './components/NotFoundPage'
+import { VIEW_SEO, getViewFromLocation, applySeoForView, type AppView } from './seo'
+import { apiUrl } from './config/api'
 
-type View = 'landing' | 'signup' | 'profile' | 'preparation_hub' | 'preparation' | 'interview' | 'quiz' | 'general_interview' | 'hirevue_interview' | 'phone_interview' | 'library' | 'coding_copilot' | 'resume_builder' | 'role_selection' | 'resume_integration';
+type View = AppView;
 
 function App() {
-  const [view, setView] = useState<View>('landing');
+  const [view, setView] = useState<View>(() =>
+    getViewFromLocation(window.location.pathname, window.location.search)
+  );
   const [interviewRole, setInterviewRole] = useState('Software Engineer');
   const [selectedJD, setSelectedJD] = useState('');
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -55,17 +60,16 @@ function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Check for standalone view on load and sync profile if logged in
+  // Check auth profile on load and handle browser back/forward navigation
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const viewParam = params.get('view');
-    if (viewParam === 'phone') {
-      setView('phone_interview');
-    }
+    const handlePopState = () => {
+      setView(getViewFromLocation(window.location.pathname, window.location.search));
+    };
+    window.addEventListener('popstate', handlePopState);
 
     const token = localStorage.getItem('token');
     if (token) {
-      fetch('http://localhost:8000/api/v1/users/me', {
+      fetch(apiUrl('/api/v1/users/me'), {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((res) => (res.ok ? res.json() : null))
@@ -84,7 +88,21 @@ function App() {
           // Keep locally cached profile if offline
         });
     }
+
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // Sync browser URL path and SEO meta tags with the active view
+  useEffect(() => {
+    applySeoForView(view);
+    if (view === 'not_found') return;
+    const targetPath = VIEW_SEO[view]?.path || '/';
+    const params = new URLSearchParams(window.location.search);
+    const hasStandaloneQuery = view === 'phone_interview' && params.get('view') === 'phone';
+    if (!hasStandaloneQuery && window.location.pathname !== targetPath) {
+      window.history.pushState({ view }, '', targetPath);
+    }
+  }, [view]);
 
   const startInterview = () => {
     if (userEmail && localStorage.getItem('token')) {
@@ -180,7 +198,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+    <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-clip">
       <AuthModal
         isOpen={showAuthModal}
         initialMode={authMode}
@@ -190,342 +208,353 @@ function App() {
       />
 
       {view !== 'coding_copilot' && (
-        <nav className="sticky top-2 sm:top-4 z-50 px-3 sm:px-6">
-          <div className="max-w-7xl mx-auto bg-white/80 backdrop-blur-md border border-slate-100 rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-900/5 h-16 sm:h-20 flex items-center justify-between px-4 sm:px-8">
-            <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => { setView('landing'); setMobileMenuOpen(false); }}>
-              <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold font-serif">1</span>
+        <>
+          <nav className="fixed top-2 sm:top-4 left-0 right-0 z-50 px-3 sm:px-6">
+            <div className="max-w-7xl mx-auto bg-white/80 backdrop-blur-md border border-slate-100 rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-900/5 h-16 sm:h-20 flex items-center justify-between px-4 sm:px-8">
+              <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => { setView('landing'); setMobileMenuOpen(false); }}>
+                <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
+                  <span className="text-white font-bold font-serif">1</span>
+                </div>
+                <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">FirstInterview</span>
               </div>
-              <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">FirstInterview</span>
-            </div>
 
-            <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
-              <button onClick={() => setView('landing')} className="hover:text-slate-900 transition-colors">Home</button>
-              <div className="relative group">
-                <button onClick={() => setView('preparation_hub')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
-                  Features <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
-                </button>
+              <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+                <button onClick={() => setView('landing')} className="hover:text-slate-900 transition-colors">Home</button>
+                <div className="relative group">
+                  <button onClick={() => setView('preparation_hub')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
+                    Features <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
+                  </button>
 
-                <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
-                  <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
-                    <div className="grid gap-1">
-                      <button
-                        onClick={() => setView('preparation_hub')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
-                          <BookOpen className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Preparation</div>
-                          <div className="text-xs text-slate-500">Coding and Quizs</div>
-                        </div>
-                      </button>
+                  <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
+                    <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
+                      <div className="grid gap-1">
+                        <button
+                          onClick={() => setView('preparation_hub')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
+                            <BookOpen className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Preparation</div>
+                            <div className="text-xs text-slate-500">Coding and Quizs</div>
+                          </div>
+                        </button>
 
-                      <button
-                        onClick={() => setView('preparation')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover/item:bg-purple-100 transition-colors">
-                          <Video className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Mock Interview</div>
-                          <div className="text-xs text-slate-500">Practice with AI</div>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => setView('preparation')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover/item:bg-purple-100 transition-colors">
+                            <Video className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Mock Interview</div>
+                            <div className="text-xs text-slate-500">Practice with AI</div>
+                          </div>
+                        </button>
 
-                      <button
-                        onClick={() => setView('quiz')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
-                          <Brain className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Topic Quiz</div>
-                          <div className="text-xs text-slate-500">Assess your knowledge</div>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => setView('quiz')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
+                            <Brain className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Topic Quiz</div>
+                            <div className="text-xs text-slate-500">Assess your knowledge</div>
+                          </div>
+                        </button>
 
-                      <button
-                        onClick={() => setView('resume_builder')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">AI Resume Builder</div>
-                          <div className="text-xs text-slate-500">Create ATS-friendly resumes</div>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => setView('resume_builder')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">AI Resume Builder</div>
+                            <div className="text-xs text-slate-500">Create ATS-friendly resumes</div>
+                          </div>
+                        </button>
 
-                      <button
-                        onClick={() => setView('role_selection')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
-                          <Briefcase className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Role Specific</div>
-                          <div className="text-xs text-slate-500">Targeted simulations</div>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => setView('role_selection')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
+                            <Briefcase className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Role Specific</div>
+                            <div className="text-xs text-slate-500">Targeted simulations</div>
+                          </div>
+                        </button>
 
-                      <button
-                        onClick={() => setView('resume_integration')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
-                          <Paperclip className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Resume Integration</div>
-                          <div className="text-xs text-slate-500">Sync and Analyze</div>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => setView('resume_integration')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
+                            <Paperclip className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Resume Integration</div>
+                            <div className="text-xs text-slate-500">Sync and Analyze</div>
+                          </div>
+                        </button>
 
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
-                        <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
-                          <Users className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Collaboration Mode</div>
-                          <div className="text-xs text-slate-500">Practice with peers</div>
-                        </div>
-                      </a>
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
+                            <Users className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Collaboration Mode</div>
+                            <div className="text-xs text-slate-500">Practice with peers</div>
+                          </div>
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-              <div className="relative group">
-                <button onClick={() => setView('library')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
-                  Library <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
-                </button>
+                <div className="relative group">
+                  <button onClick={() => setView('library')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
+                    Library <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
+                  </button>
 
-                <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
-                  <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
-                    <div className="grid gap-1">
-                      <button className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left">
-                        <div className="p-2 bg-yellow-50 text-yellow-600 rounded-lg group-hover/item:bg-yellow-100 transition-colors">
-                          <Edit3 className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Notes</div>
-                          <div className="text-xs text-slate-500">Your interview prep notes</div>
-                        </div>
-                      </button>
+                  <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
+                    <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
+                      <div className="grid gap-1">
+                        <button className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left">
+                          <div className="p-2 bg-yellow-50 text-yellow-600 rounded-lg group-hover/item:bg-yellow-100 transition-colors">
+                            <Edit3 className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Notes</div>
+                            <div className="text-xs text-slate-500">Your interview prep notes</div>
+                          </div>
+                        </button>
 
-                      <button
-                        onClick={() => setView('library')}
-                        className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                      >
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
-                          <Book className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Book Library</div>
-                          <div className="text-xs text-slate-500">Search 1000+ career books</div>
-                        </div>
-                      </button>
+                        <button
+                          onClick={() => setView('library')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
+                          <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
+                            <Book className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Book Library</div>
+                            <div className="text-xs text-slate-500">Search 1000+ career books</div>
+                          </div>
+                        </button>
 
-                      <button className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left">
-                        <div className="p-2 bg-slate-50 text-slate-600 rounded-lg group-hover/item:bg-slate-100 transition-colors">
-                          <File className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Documents</div>
-                          <div className="text-xs text-slate-500">Resumes, cover letters & more</div>
-                        </div>
-                      </button>
+                        <button className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left">
+                          <div className="p-2 bg-slate-50 text-slate-600 rounded-lg group-hover/item:bg-slate-100 transition-colors">
+                            <File className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Documents</div>
+                            <div className="text-xs text-slate-500">Resumes, cover letters & more</div>
+                          </div>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-              <div className="relative group">
-                <button className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
-                  Resources <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
-                </button>
+                <div className="relative group">
+                  <button className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
+                    Resources <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
+                  </button>
 
-                <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
-                  <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
-                    <div className="grid gap-1">
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
-                        <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Blog</div>
-                          <div className="text-xs text-slate-500">Latest interview tips & news</div>
-                        </div>
-                      </a>
+                  <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
+                    <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
+                      <div className="grid gap-1">
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                          <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Blog</div>
+                            <div className="text-xs text-slate-500">Latest interview tips & news</div>
+                          </div>
+                        </a>
 
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item font-medium">
-                        <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
-                          <Download className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Ultimate Job Hunt Guide</div>
-                          <div className="text-xs text-slate-500 italic text-blue-500">Free download</div>
-                        </div>
-                      </a>
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item font-medium">
+                          <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
+                            <Download className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Ultimate Job Hunt Guide</div>
+                            <div className="text-xs text-slate-500 italic text-blue-500">Free download</div>
+                          </div>
+                        </a>
 
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
-                        <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover/item:bg-purple-100 transition-colors">
-                          <BookOpen className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Career Glossary</div>
-                          <div className="text-xs text-slate-500">Key industry terms explained</div>
-                        </div>
-                      </a>
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                          <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover/item:bg-purple-100 transition-colors">
+                            <BookOpen className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Career Glossary</div>
+                            <div className="text-xs text-slate-500">Key industry terms explained</div>
+                          </div>
+                        </a>
 
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
-                        <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
-                          <HelpCircle className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Interview Question Bank</div>
-                          <div className="text-xs text-slate-500">1000+ top company questions</div>
-                        </div>
-                      </a>
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                          <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
+                            <HelpCircle className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Interview Question Bank</div>
+                            <div className="text-xs text-slate-500">1000+ top company questions</div>
+                          </div>
+                        </a>
 
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
-                        <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
-                          <Mail className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Contact Us</div>
-                          <div className="text-xs text-slate-500">Get in touch with our team</div>
-                        </div>
-                      </a>
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
+                            <Mail className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Contact Us</div>
+                            <div className="text-xs text-slate-500">Get in touch with our team</div>
+                          </div>
+                        </a>
 
-                      <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
-                        <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
-                          <Tag className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-slate-900 text-sm">Discounts</div>
-                          <div className="text-xs text-slate-500">Student & partner savings</div>
-                        </div>
-                      </a>
+                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                          <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
+                            <Tag className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Discounts</div>
+                            <div className="text-xs text-slate-500">Student & partner savings</div>
+                          </div>
+                        </a>
+                      </div>
                     </div>
                   </div>
                 </div>
+                <a href="#" className="hover:text-slate-900 transition-colors flex items-center gap-1">About Us <ChevronDown className="w-3 h-3" /></a>
               </div>
-              <a href="#" className="hover:text-slate-900 transition-colors flex items-center gap-1">About Us <ChevronDown className="w-3 h-3" /></a>
-            </div>
 
-            <div className="flex items-center gap-2 sm:gap-4">
-              {userEmail ? (
+              <div className="flex items-center gap-2 sm:gap-4">
+                {userEmail ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setView('profile');
+                    }}
+                    className="rounded-full p-0.5 ring-2 ring-slate-200 hover:ring-indigo-500 transition-all active:scale-95"
+                    aria-label="Open profile"
+                    title="Profile"
+                  >
+                    <AvatarBadge avatarId={userProfile?.avatar} size="sm" />
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={openSignIn}
+                      className="hidden sm:inline-flex px-3 sm:px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      onClick={startInterview}
+                      className="px-4 sm:px-6 py-2 sm:py-2.5 bg-slate-900 text-white rounded-full font-bold text-xs sm:text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95 whitespace-nowrap"
+                    >
+                      Get Started
+                    </button>
+                  </>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setView('profile');
-                  }}
-                  className="rounded-full p-0.5 ring-2 ring-slate-200 hover:ring-indigo-500 transition-all active:scale-95"
-                  aria-label="Open profile"
-                  title="Profile"
+                  onClick={() => setMobileMenuOpen((prev) => !prev)}
+                  className="md:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
+                  aria-label="Toggle navigation menu"
                 >
-                  <AvatarBadge avatarId={userProfile?.avatar} size="sm" />
+                  {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
-              ) : (
-                <>
+              </div>
+            </div>
+
+            {mobileMenuOpen && (
+              <div className="md:hidden max-w-7xl mx-auto mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 p-4 space-y-2 animate-fade-in">
+                <button
+                  onClick={() => { setView('landing'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Home
+                </button>
+                <button
+                  onClick={() => { setView('preparation_hub'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Preparation Hub
+                </button>
+                <button
+                  onClick={() => { setView('preparation'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Mock Interview
+                </button>
+                <button
+                  onClick={() => { setView('quiz'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Topic Quiz
+                </button>
+                <button
+                  onClick={() => { setView('resume_builder'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  AI Resume Builder
+                </button>
+                <button
+                  onClick={() => { setView('role_selection'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Role Specific
+                </button>
+                <button
+                  onClick={() => { setView('resume_integration'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Resume Integration
+                </button>
+                <button
+                  onClick={() => { setView('library'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Book Library
+                </button>
+                {!userEmail && (
                   <button
-                    onClick={openSignIn}
-                    className="hidden sm:inline-flex px-3 sm:px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
+                    onClick={() => { setMobileMenuOpen(false); openSignIn(); }}
+                    className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
                   >
                     Sign In
                   </button>
-                  <button
-                    onClick={startInterview}
-                    className="px-4 sm:px-6 py-2 sm:py-2.5 bg-slate-900 text-white rounded-full font-bold text-xs sm:text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95 whitespace-nowrap"
-                  >
-                    Get Started
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((prev) => !prev)}
-                className="md:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors"
-                aria-label="Toggle navigation menu"
-              >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          {mobileMenuOpen && (
-            <div className="md:hidden max-w-7xl mx-auto mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 p-4 space-y-2 animate-fade-in">
-              <button
-                onClick={() => { setView('landing'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Home
-              </button>
-              <button
-                onClick={() => { setView('preparation_hub'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Preparation Hub
-              </button>
-              <button
-                onClick={() => { setView('preparation'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Mock Interview
-              </button>
-              <button
-                onClick={() => { setView('quiz'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Topic Quiz
-              </button>
-              <button
-                onClick={() => { setView('resume_builder'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                AI Resume Builder
-              </button>
-              <button
-                onClick={() => { setView('role_selection'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Role Specific
-              </button>
-              <button
-                onClick={() => { setView('resume_integration'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Resume Integration
-              </button>
-              <button
-                onClick={() => { setView('library'); setMobileMenuOpen(false); }}
-                className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Book Library
-              </button>
-              {!userEmail && (
-                <button
-                  onClick={() => { setMobileMenuOpen(false); openSignIn(); }}
-                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
-                >
-                  Sign In
-                </button>
-              )}
-            </div>
-          )}
-        </nav>
+                )}
+              </div>
+            )}
+          </nav>
+          <div className="h-[72px] sm:h-24" />
+        </>
       )}
 
       <main>
         {view === 'landing' && (
-          <LandingPage onStart={startInterview} />
+          <LandingPage onStart={startInterview} onNavigate={setView} />
+        )}
+
+        {view === 'not_found' && (
+          <NotFoundPage
+            attemptedPath={window.location.pathname}
+            onGoHome={() => setView('landing')}
+            onNavigate={setView}
+          />
         )}
 
         {view === 'signup' && (

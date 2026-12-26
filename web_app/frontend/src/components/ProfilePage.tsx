@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowLeft, Camera, Upload } from 'lucide-react';
 import AvatarBadge, { AVATAR_PRESETS } from './AvatarBadge';
+import { apiUrl } from '../config/api';
 
 export interface CandidateProfile {
   id?: string;
@@ -47,6 +48,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
   onSignOut,
 }) => {
   const [avatar, setAvatar] = useState(profile.avatar || 'avatar-1');
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [fullName, setFullName] = useState(profile.full_name || '');
   const [phone, setPhone] = useState(profile.phone || '');
   const [targetRole, setTargetRole] = useState(profile.target_role || 'Software Engineer');
@@ -56,6 +58,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const persistUpdate = async (updates: Partial<CandidateProfile>, message: string) => {
     setSaving(true);
@@ -76,7 +79,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
 
     try {
       if (token) {
-        const res = await fetch('http://localhost:8000/api/v1/users/me', {
+        const res = await fetch(apiUrl('/api/v1/users/me'), {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -116,7 +119,39 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const handleAvatarSelect = (presetId: string) => {
     setAvatar(presetId);
+    setShowAvatarPicker(false);
     persistUpdate({ avatar: presetId }, 'Avatar updated.');
+  };
+
+  const handleCustomPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 200;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        setAvatar(dataUrl);
+        setShowAvatarPicker(false);
+        persistUpdate({ avatar: dataUrl }, 'Profile photo updated.');
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSaveForm = (e: React.FormEvent) => {
@@ -136,7 +171,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
             <ArrowLeft className="w-4 h-4" />
             Back
           </button>
-          <div className="flex items-center gap-5 text-sm font-medium">
+          <div className="flex items-center gap-4 text-sm font-medium">
             <button
               onClick={onOpenHub}
               className="text-slate-600 hover:text-slate-900 transition-colors"
@@ -145,7 +180,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
             </button>
             <button
               onClick={onSignOut}
-              className="text-slate-400 hover:text-red-600 transition-colors"
+              className="px-4 py-1.5 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors active:scale-95"
             >
               Sign out
             </button>
@@ -154,7 +189,25 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
 
         {/* Minimal Identity Header */}
         <div className="flex items-center gap-5 pb-8 border-b border-slate-100">
-          <AvatarBadge avatarId={avatar} size="xl" />
+          <div className="relative shrink-0">
+            <AvatarBadge avatarId={avatar} size="xl" />
+            <button
+              type="button"
+              onClick={() => setShowAvatarPicker((prev) => !prev)}
+              aria-label="Change avatar"
+              title="Change avatar"
+              className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-all active:scale-95"
+            >
+              <Camera className="w-3.5 h-3.5" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleCustomPhotoChange}
+              className="hidden"
+            />
+          </div>
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight truncate">
               {fullName.trim() || 'Your Profile'}
@@ -166,32 +219,43 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </div>
 
-        {/* Avatar Picker */}
-        <div className="py-8 border-b border-slate-100">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">
-            Avatar
-          </label>
-          <div className="flex flex-wrap gap-3">
-            {AVATAR_PRESETS.map((preset) => {
-              const isSelected = avatar === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => handleAvatarSelect(preset.id)}
-                  title={preset.label}
-                  className={`rounded-full p-0.5 transition-all ${
-                    isSelected
+        {/* Collapsible Avatar Picker (opens when clicking camera button) */}
+        {showAvatarPicker && (
+          <div className="py-6 border-b border-slate-100 animate-fade-in">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Choose Avatar or Upload Photo
+              </span>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Upload photo
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {AVATAR_PRESETS.map((preset) => {
+                const isSelected = avatar === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleAvatarSelect(preset.id)}
+                    title={preset.label}
+                    className={`rounded-full p-0.5 transition-all ${isSelected
                       ? 'ring-2 ring-slate-900 ring-offset-2 scale-105'
                       : 'opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  <AvatarBadge avatarId={preset.id} size="md" />
-                </button>
-              );
-            })}
+                      }`}
+                  >
+                    <AvatarBadge avatarId={preset.id} size="md" />
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Profile Form */}
         <form onSubmit={handleSaveForm} className="pt-8 space-y-5">
