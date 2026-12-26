@@ -19,9 +19,9 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
       className="min-h-[calc(100vh-110px)] bg-white flex items-center justify-center px-4 sm:px-6 py-14 animate-fade-in"
     >
       <div className="max-w-lg w-full text-center bg-white border border-slate-100 rounded-3xl p-8 sm:p-12 shadow-xl shadow-slate-900/5">
-        <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-lg">
+        {/* <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-lg">
           <Sparkles className="w-6 h-6" />
-        </div>
+        </div> */}
 
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold uppercase tracking-wider mb-4">
           {featureName ? `${featureName} · Coming Soon` : 'Coming Soon'}
@@ -35,7 +35,7 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
         </h1>
 
         <p className="text-base sm:text-lg font-medium text-slate-600 leading-relaxed mb-8">
-          Happy coding 😊, well preparation ❤️
+          Happy coding 😊, happy preparation ❤️
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -53,7 +53,7 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-white text-slate-700 border border-slate-200 rounded-full font-semibold text-sm hover:bg-slate-50 transition-all active:scale-95"
           >
             <Compass className="w-4 h-4 text-slate-500" />
-            Preparation Hub
+            Preparation Mode
           </button>
         </div>
       </div>
