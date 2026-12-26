@@ -211,7 +211,13 @@ function App() {
 
       {view !== 'coding_copilot' && (
         <>
-          <nav className="fixed top-2 sm:top-4 left-0 right-0 z-50 px-3 sm:px-6">
+          <nav
+            className={
+              view === 'landing'
+                ? 'fixed top-2 sm:top-4 left-0 right-0 z-50 px-3 sm:px-6'
+                : 'relative z-50 pt-2 sm:pt-4 px-3 sm:px-6'
+            }
+          >
             <div className="max-w-7xl mx-auto bg-white/80 backdrop-blur-md border border-slate-100 rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-900/5 h-16 sm:h-20 flex items-center justify-between px-4 sm:px-8">
               <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => { setView('landing'); setMobileMenuOpen(false); }}>
                 <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
@@ -303,7 +309,7 @@ function App() {
                             <Paperclip className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="font-semibold text-slate-900 text-sm">Resume Integration</div>
+                            <div className="font-semibold text-slate-900 text-sm">Resume Checker</div>
                             <div className="text-xs text-slate-500">Sync and Analyze</div>
                           </div>
                         </button>
@@ -523,7 +529,7 @@ function App() {
                   onClick={() => { setView('resume_integration'); setMobileMenuOpen(false); }}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  Resume Integration
+                  Resume Checker
                 </button>
                 <button
                   onClick={() => { setView('library'); setMobileMenuOpen(false); }}
@@ -542,7 +548,7 @@ function App() {
               </div>
             )}
           </nav>
-          <div className="h-[72px] sm:h-24" />
+          {view === 'landing' && <div className="h-[72px] sm:h-24" />}
         </>
       )}
 

@@ -46,7 +46,10 @@ export function useLiveSpeech({
   const chunkRecorderRef = useRef<MediaRecorder | null>(null);
   const watchdogRef = useRef<number | null>(null);
   const receivedBrowserResultRef = useRef(false);
-  const pendingUploadRef = useRef(false);
+
+  // Sequential upload queue so no spoken chunks are dropped while Whisper is busy
+  const uploadQueueRef = useRef<{ blob: Blob; opt: SpeechLanguageOption }[]>([]);
+  const processingQueueRef = useRef(false);
 
   const onFinalRef = useRef(onFinalText);
   const onInterimRef = useRef(onInterimText);
@@ -83,35 +86,64 @@ export function useLiveSpeech({
     chunkRecorderRef.current = null;
   }, []);
 
-  const uploadAudioChunk = useCallback(
-    async (blob: Blob, opt: SpeechLanguageOption) => {
-      if (blob.size < 400 || pendingUploadRef.current) return;
-      pendingUploadRef.current = true;
-      try {
-        const formData = new FormData();
-        formData.append('file', blob, 'live_chunk.webm');
-        formData.append('language', opt.whisperLang);
-        formData.append('task', opt.translateToEnglish ? 'translate' : 'transcribe');
+  const drainUploadQueue = useCallback(async () => {
+    if (processingQueueRef.current) return;
+    processingQueueRef.current = true;
 
-        const res = await fetch(apiUrl('/api/v1/analysis/transcribe-chunk'), {
-          method: 'POST',
-          body: formData,
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const cleaned = (data?.text || '').trim();
-          if (cleaned) {
+    try {
+      while (uploadQueueRef.current.length > 0) {
+        const item = uploadQueueRef.current.shift();
+        if (!item || item.blob.size < 400) continue;
+
+        try {
+          const formData = new FormData();
+          formData.append('file', item.blob, 'live_chunk.webm');
+          formData.append('language', item.opt.whisperLang);
+          formData.append('task', item.opt.translateToEnglish ? 'translate' : 'transcribe');
+
+          if (activeRef.current) {
+            onInterimRef.current('Transcribing...');
+          }
+
+          const res = await fetch(apiUrl('/api/v1/analysis/transcribe-chunk'), {
+            method: 'POST',
+            body: formData,
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const cleaned = (data?.text || '').trim();
+            if (cleaned) {
+              onInterimRef.current('');
+              onFinalRef.current(cleaned);
+            } else if (uploadQueueRef.current.length === 0) {
+              onInterimRef.current('');
+            }
+          } else if (uploadQueueRef.current.length === 0) {
             onInterimRef.current('');
-            onFinalRef.current(cleaned);
+          }
+        } catch (err) {
+          console.warn('Whisper live chunk transcription failed:', err);
+          if (uploadQueueRef.current.length === 0) {
+            onInterimRef.current('');
           }
         }
-      } catch (err) {
-        console.warn('Whisper live chunk transcription failed:', err);
-      } finally {
-        pendingUploadRef.current = false;
       }
+    } finally {
+      processingQueueRef.current = false;
+    }
+  }, []);
+
+  const enqueueAudioChunk = useCallback(
+    (blob: Blob, opt: SpeechLanguageOption) => {
+      if (blob.size < 400) return;
+      // Cap queue to prevent unbounded backlog on very slow CPUs
+      if (uploadQueueRef.current.length >= 6) {
+        uploadQueueRef.current.shift();
+      }
+      uploadQueueRef.current.push({ blob, opt });
+      void drainUploadQueue();
     },
-    []
+    [drainUploadQueue]
   );
 
   const startWhisperLoop = useCallback(
@@ -125,18 +157,20 @@ export function useLiveSpeech({
         return;
       }
 
-      // Stop browser recognition cleanly so both don't duplicate
       if (recognitionRef.current) {
         try {
+          recognitionRef.current.onend = null;
+          recognitionRef.current.onerror = null;
           recognitionRef.current.stop();
         } catch {
           // ignore
         }
+        recognitionRef.current = null;
       }
 
       usingWhisperRef.current = true;
       setSttMode('whisper');
-      setSttHint(opt.translateToEnglish ? 'Live Whisper Translation' : 'Live Whisper Transcription');
+      setSttHint(opt.translateToEnglish ? 'Whisper Translate' : 'Whisper Listening');
 
       const audioOnlyStream = new MediaStream(audioTracks);
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -157,7 +191,7 @@ export function useLiveSpeech({
         } catch (err) {
           console.warn('Audio chunk recorder unavailable:', err);
           setSttMode('error');
-          setSttHint('Microphone chunk recording unavailable');
+          setSttHint('Mic recording unavailable');
           return;
         }
 
@@ -168,7 +202,7 @@ export function useLiveSpeech({
         recorder.onstop = () => {
           if (chunks.length > 0) {
             const clip = new Blob(chunks, { type: mimeType || 'audio/webm' });
-            uploadAudioChunk(clip, opt);
+            enqueueAudioChunk(clip, opt);
           }
           if (activeRef.current && usingWhisperRef.current) {
             recordNextSlice();
@@ -193,7 +227,7 @@ export function useLiveSpeech({
 
       recordNextSlice();
     },
-    [uploadAudioChunk]
+    [enqueueAudioChunk]
   );
 
   const stop = useCallback(() => {
@@ -206,6 +240,8 @@ export function useLiveSpeech({
     if (recognitionRef.current) {
       try {
         recognitionRef.current.onend = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onresult = null;
         recognitionRef.current.stop();
       } catch {
         // ignore
@@ -225,7 +261,6 @@ export function useLiveSpeech({
       activeRef.current = true;
       receivedBrowserResultRef.current = false;
 
-      // Always prefer Whisper when live translation to English is selected
       if (langOption.translateToEnglish) {
         startWhisperLoop(stream, langOption);
         return;
@@ -269,7 +304,6 @@ export function useLiveSpeech({
         if (errCode === 'no-speech' || errCode === 'aborted') {
           return;
         }
-        // Switch automatically to backend Whisper if Chrome/Edge Web Speech fails (e.g. network / service-not-allowed)
         console.warn('Browser SpeechRecognition fallback triggered:', errCode);
         if (streamRef.current && !usingWhisperRef.current) {
           startWhisperLoop(streamRef.current, langOption);
@@ -283,17 +317,16 @@ export function useLiveSpeech({
           try {
             recognition.start();
           } catch {
-            // If browser speech cannot restart, switch to Whisper
             if (streamRef.current && !usingWhisperRef.current) {
               startWhisperLoop(streamRef.current, langOption);
             }
           }
-        }, 250);
+        }, 200);
       };
 
       recognitionRef.current = recognition;
       setSttMode('browser');
-      setSttHint(`Live (${langOption.label})`);
+      setSttHint(`Listening (${langOption.label})`);
 
       try {
         recognition.start();
@@ -302,7 +335,7 @@ export function useLiveSpeech({
         return;
       }
 
-      // Watchdog: if mic audio IS clearly active for ~4s but browser STT gave zero results, fail over to Whisper
+      // Watchdog: if mic detects voice for ~3s without browser STT results, switch seamlessly to Whisper
       let activeAudioTicks = 0;
       watchdogRef.current = window.setInterval(() => {
         if (!activeRef.current || usingWhisperRef.current || receivedBrowserResultRef.current) {
@@ -313,10 +346,10 @@ export function useLiveSpeech({
           return;
         }
         const level = getAudioLevelRef.current ? getAudioLevelRef.current() : 0;
-        if (level >= 8) {
+        if (level >= 4) {
           activeAudioTicks++;
         }
-        if (activeAudioTicks >= 4 && streamRef.current) {
+        if (activeAudioTicks >= 3 && streamRef.current) {
           if (watchdogRef.current !== null) {
             window.clearInterval(watchdogRef.current);
             watchdogRef.current = null;

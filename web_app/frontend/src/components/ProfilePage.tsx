@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { ArrowLeft, Camera, Upload } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Camera, Upload, X, Check } from 'lucide-react';
 import AvatarBadge, { AVATAR_PRESETS } from './AvatarBadge';
 import { apiUrl } from '../config/api';
 
@@ -59,6 +59,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!showAvatarPicker) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowAvatarPicker(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAvatarPicker]);
 
   const persistUpdate = async (updates: Partial<CandidateProfile>, message: string) => {
     setSaving(true);
@@ -219,40 +228,83 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
         </div>
 
-        {/* Collapsible Avatar Picker (opens when clicking camera button) */}
+        {/* Avatar Picker Modal Card (opens when clicking camera button) */}
         {showAvatarPicker && (
-          <div className="py-6 border-b border-slate-100 animate-fade-in">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Choose Avatar or Upload Photo
-              </span>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                Upload photo
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              {AVATAR_PRESETS.map((preset) => {
-                const isSelected = avatar === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleAvatarSelect(preset.id)}
-                    title={preset.label}
-                    className={`rounded-full p-0.5 transition-all ${isSelected
-                      ? 'ring-2 ring-slate-900 ring-offset-2 scale-105'
-                      : 'opacity-75 hover:opacity-100'
-                      }`}
-                  >
-                    <AvatarBadge avatarId={preset.id} size="md" />
-                  </button>
-                );
-              })}
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+            onClick={() => setShowAvatarPicker(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="avatar-picker-title"
+          >
+            <div
+              className="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 id="avatar-picker-title" className="text-base font-bold text-slate-900">
+                    Choose an avatar
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pick one below or upload your own photo
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker(false)}
+                  aria-label="Close avatar picker"
+                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 sm:p-6 max-h-[60vh] overflow-y-auto">
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-3 justify-items-center">
+                  {AVATAR_PRESETS.map((preset) => {
+                    const isSelected = avatar === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleAvatarSelect(preset.id)}
+                        title={preset.label}
+                        className={`relative rounded-full p-0.5 transition-all active:scale-95 ${
+                          isSelected
+                            ? 'ring-2 ring-slate-900 ring-offset-2'
+                            : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-1'
+                        }`}
+                      >
+                        <AvatarBadge avatarId={preset.id} size="md" />
+                        {isSelected && (
+                          <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center shadow">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarPicker(false)}
+                  className="px-4 py-2 rounded-full text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           </div>
         )}

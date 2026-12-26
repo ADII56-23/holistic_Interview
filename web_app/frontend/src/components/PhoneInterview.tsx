@@ -89,6 +89,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   const audioTrackerRef = useRef(new AudioStabilityTracker());
   const rafRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
+  const ttsSafetyTimerRef = useRef<number | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
 
   const realVolumeRef = useRef(0);
@@ -99,6 +100,8 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   const interimRef = useRef('');
   const voiceEnabledRef = useRef(voiceEnabled);
   const isMutedRef = useRef(isMuted);
+  const activeTurnRef = useRef<'agent' | 'user' | ''>('');
+  const callActiveRef = useRef(false);
   const messagesRef = useRef<CallMessage[]>([]);
 
   useEffect(() => {
@@ -123,7 +126,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   }, [messages, interimText]);
 
   const handleFinalSpeech = useCallback((text: string) => {
-    if (isMutedRef.current) return;
+    if (isMutedRef.current || activeTurnRef.current === 'agent') return;
     setCurrentAnswerChunks((prev) => {
       const next = [...prev, text];
       currentChunksRef.current = next;
@@ -136,7 +139,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   }, []);
 
   const handleInterimSpeech = useCallback((text: string) => {
-    if (isMutedRef.current) return;
+    if (isMutedRef.current || activeTurnRef.current === 'agent') return;
     interimRef.current = text;
     setInterimText(text);
   }, []);
@@ -149,6 +152,12 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   });
 
   const stopAudioPipeline = useCallback(() => {
+    callActiveRef.current = false;
+    activeTurnRef.current = '';
+    if (ttsSafetyTimerRef.current !== null) {
+      window.clearTimeout(ttsSafetyTimerRef.current);
+      ttsSafetyTimerRef.current = null;
+    }
     stopSpeech();
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -200,37 +209,77 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     }, 1000);
   };
 
-  const speakText = useCallback((text: string, onDone?: () => void) => {
-    setActiveTurn('agent');
-    if (!voiceEnabledRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      setActiveTurn('user');
-      turnStartRef.current = Date.now();
-      onDone?.();
-      return;
+  const beginUserListening = useCallback(() => {
+    if (!callActiveRef.current) return;
+    activeTurnRef.current = 'user';
+    setActiveTurn('user');
+    turnStartRef.current = Date.now();
+    if (ttsSafetyTimerRef.current !== null) {
+      window.clearTimeout(ttsSafetyTimerRef.current);
+      ttsSafetyTimerRef.current = null;
     }
+    if (streamRef.current && !isMutedRef.current) {
+      if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      startSpeech(streamRef.current);
+    }
+  }, [startSpeech]);
 
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
-      utterance.rate = 1.02;
-      utterance.pitch = 1.0;
+  const speakText = useCallback(
+    (text: string, onDone?: () => void) => {
+      // Stop mic STT while AI speaks so Chrome speechSynthesis never aborts/echoes into the recognizer
+      stopSpeech();
+      activeTurnRef.current = 'agent';
+      setActiveTurn('agent');
 
-      const finish = () => {
-        setActiveTurn('user');
-        turnStartRef.current = Date.now();
+      if (ttsSafetyTimerRef.current !== null) {
+        window.clearTimeout(ttsSafetyTimerRef.current);
+        ttsSafetyTimerRef.current = null;
+      }
+
+      if (!voiceEnabledRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        beginUserListening();
         onDone?.();
+        return;
+      }
+
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (ttsSafetyTimerRef.current !== null) {
+          window.clearTimeout(ttsSafetyTimerRef.current);
+          ttsSafetyTimerRef.current = null;
+        }
+        // Small gap so speaker echo settles before reopening mic recognition
+        window.setTimeout(() => {
+          beginUserListening();
+          onDone?.();
+        }, 250);
       };
 
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      setActiveTurn('user');
-      turnStartRef.current = Date.now();
-      onDone?.();
-    }
-  }, []);
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume?.();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-US';
+        utterance.rate = 1.02;
+        utterance.pitch = 1.0;
+
+        utterance.onend = finish;
+        utterance.onerror = finish;
+        window.speechSynthesis.speak(utterance);
+
+        // Chrome bug safeguard: ensure mic always reopens even if utterance.onend fails to fire
+        const maxWaitMs = Math.min(22000, Math.max(4500, text.length * 85));
+        ttsSafetyTimerRef.current = window.setTimeout(finish, maxWaitMs);
+      } catch {
+        finish();
+      }
+    },
+    [beginUserListening, stopSpeech]
+  );
 
   const initMicAndAudio = async (): Promise<MediaStream | null> => {
     setMicError(null);
@@ -240,13 +289,18 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: false,
+            autoGainControl: true,
+          },
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       streamRef.current = stream;
 
       const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
@@ -283,9 +337,11 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         if (!isMutedRef.current) {
           realVolumeRef.current = stats.volume;
           setRealVolume(stats.volume);
-          setVoiceStability(stats.voiceStability);
-          if (wordsSoFar >= 3) {
-            setLiveWpm(Math.min(260, estWpm));
+          if (activeTurnRef.current === 'user') {
+            setVoiceStability(stats.voiceStability);
+            if (wordsSoFar >= 3) {
+              setLiveWpm(Math.min(260, estWpm));
+            }
           }
         } else {
           realVolumeRef.current = 0;
@@ -295,7 +351,6 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       };
       rafRef.current = requestAnimationFrame(tick);
 
-      startSpeech(stream);
       return stream;
     } catch {
       setMicError('Microphone permission denied or unavailable. You can type your responses below to continue.');
@@ -513,6 +568,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         await client.startCall({ accessToken });
       } else {
         setMode('builtin');
+        callActiveRef.current = true;
         setStep('call');
         setIsCalling(true);
         startTimer();
@@ -528,6 +584,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     } catch (error) {
       console.warn('register-call unavailable, starting built-in call directly:', error);
       setMode('builtin');
+      callActiveRef.current = true;
       setStep('call');
       setIsCalling(true);
       startTimer();
@@ -551,10 +608,12 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     const combinedAnswer = (spokenText || typedDraft).trim();
     if (!combinedAnswer) return;
 
-    // Cancel AI voice if still speaking
+    // Cancel AI voice if still speaking and stop listening during server round-trip
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    stopSpeech();
+    activeTurnRef.current = 'agent';
 
     const turnSeconds = turnStartRef.current ? (Date.now() - turnStartRef.current) / 1000 : 1;
     userSpeakingSecondsRef.current += Math.max(1, turnSeconds);
@@ -936,9 +995,25 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                 <div className="min-h-[100px] bg-white rounded-xl p-4 border border-slate-100 text-sm text-slate-600 leading-relaxed">
                   {liveDraftText ? (
                     <span>{liveDraftText}</span>
+                  ) : activeTurn === 'agent' && mode === 'builtin' ? (
+                    <div className="flex flex-col items-start gap-2">
+                      <span className="text-slate-400 italic">AI interviewer is speaking...</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                            window.speechSynthesis.cancel();
+                          }
+                          beginUserListening();
+                        }}
+                        className="px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-semibold hover:bg-blue-100 transition-colors"
+                      >
+                        Interrupt &amp; speak now
+                      </button>
+                    </div>
                   ) : (
                     <span className="text-slate-400 italic">
-                      {isMuted ? 'Microphone is muted.' : 'Speak into your microphone...'}
+                      {isMuted ? 'Microphone is muted.' : 'Listening — speak into your microphone...'}
                     </span>
                   )}
                 </div>
@@ -1002,7 +1077,15 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
               {mode === 'builtin' && (
                 <button
                   type="button"
-                  onClick={() => setIsMuted((prev) => !prev)}
+                  onClick={() => {
+                    const nextMuted = !isMuted;
+                    setIsMuted(nextMuted);
+                    if (nextMuted) {
+                      stopSpeech();
+                    } else if (activeTurnRef.current === 'user' && streamRef.current) {
+                      startSpeech(streamRef.current);
+                    }
+                  }}
                   className={`w-12 h-12 rounded-full flex items-center justify-center border transition-all ${
                     isMuted
                       ? 'bg-red-50 border-red-200 text-red-600'
