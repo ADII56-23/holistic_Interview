@@ -177,6 +177,8 @@ function App() {
       setView('general_interview');
     } else if (type === 'hirevue') {
       setView('hirevue_interview');
+    } else if (type === 'phone') {
+      setView('phone_interview');
     } else if (type === 'coding') {
       setView('coding_copilot');
     } else {
@@ -654,7 +656,13 @@ function App() {
 
         {view === 'phone_interview' && (
           <div className="bg-slate-50 min-h-[calc(100vh-80px)]">
-            <PhoneInterview role={interviewRole} />
+            <PhoneInterview
+              role={interviewRole}
+              jd={selectedJD}
+              defaultName={userProfile?.full_name || ''}
+              defaultEmail={userEmail || ''}
+              onBack={() => setView('preparation_hub')}
+            />
           </div>
         )}
       </main>

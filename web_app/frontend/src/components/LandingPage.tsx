@@ -1,5 +1,5 @@
-import React from 'react';
-import { CloudUpload, Search, Sparkles, Twitter, Instagram } from 'lucide-react';
+import React, { useState } from 'react';
+import { CloudUpload, Search, Sparkles, Twitter, Instagram, Share2, Check, Copy } from 'lucide-react';
 import AvatarBadge from './AvatarBadge';
 import type { AppView } from '../seo';
 
@@ -9,6 +9,48 @@ interface LandingPageProps {
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
+  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const shareUrl = typeof window !== 'undefined' ? window.location.origin : 'https://firstinterview.ai';
+  const shareTitle = 'FirstInterview — AI Mock Interview Coach';
+  const shareText =
+    'Check out FirstInterview — practice AI mock interviews, analyze vocal & facial confidence, and build ATS-friendly resumes for free!';
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      const input = document.createElement('textarea');
+      input.value = shareUrl;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleShareClick = async () => {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+        // Fall through to inline share options if native share fails
+      }
+    }
+    setShowShareMenu((prev) => !prev);
+  };
+
   const handleInternalLink = (e: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
     if (onNavigate) {
       e.preventDefault();
@@ -36,9 +78,53 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
             >
               Land more interviews for free
             </button>
-            <p className="text-blue-500 font-medium text-sm">
-              <a href="#testimonials-heading" className="hover:underline">Love it? Share with your friends</a>
-            </p>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleShareClick}
+                className="text-blue-500 font-medium text-sm hover:underline inline-flex items-center gap-1.5"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                Love it? Share with your friends
+              </button>
+
+              {showShareMenu && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 animate-fade-in">
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors"
+                  >
+                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? 'Link Copied!' : 'Copy Link'}
+                  </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                  >
+                    WhatsApp
+                  </a>
+                  <a
+                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                  >
+                    LinkedIn
+                  </a>
+                  <a
+                    href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+                  >
+                    X
+                  </a>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

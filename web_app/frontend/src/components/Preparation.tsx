@@ -36,7 +36,7 @@ const Preparation: React.FC<PreparationProps> = ({ onBack, onStartInterview, onR
     {
       id: 'phone',
       title: 'Phone Interview',
-      description: 'Listens to the call and delivers fast, relevant response suggestions on the fly.',
+      description: 'Interactive audio-only AI mock call with live speech, voice metrics, and feedback.',
       tag: 'For Audio-only Interviews',
       icon: <Phone className="w-12 h-12" />,
       image: "/interview-phone.svg"
@@ -44,11 +44,7 @@ const Preparation: React.FC<PreparationProps> = ({ onBack, onStartInterview, onR
   ];
 
   const handleStartInterview = () => {
-    if (selectedType === 'phone') {
-      window.open('/?view=phone', '_blank');
-    } else {
-      onStartInterview(selectedType);
-    }
+    onStartInterview(selectedType);
   };
 
   return (
