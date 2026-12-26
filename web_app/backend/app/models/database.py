@@ -94,3 +94,14 @@ class AnalysisResult(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     session = relationship("InterviewSession", back_populates="result")
+
+
+class SavedResume(Base):
+    __tablename__ = "saved_resumes"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String, ForeignKey("users.id"), index=True, nullable=False)
+    title = Column(String, nullable=False, default="Untitled Resume")
+    data = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

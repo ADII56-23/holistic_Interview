@@ -174,7 +174,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                 onClick={onSwitchToSignIn}
                 className="text-white font-bold hover:underline"
               >
-                Sign in
+                log in
               </button>
             </div>
           </div>
@@ -194,11 +194,10 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                     key={preset.id}
                     type="button"
                     onClick={() => setAvatar(preset.id)}
-                    className={`p-1 rounded-full border-2 transition-all ${
-                      avatar === preset.id
+                    className={`p-1 rounded-full border-2 transition-all ${avatar === preset.id
                         ? 'border-indigo-600 scale-105 shadow-md'
                         : 'border-transparent hover:border-slate-300'
-                    }`}
+                      }`}
                     title={preset.label}
                   >
                     <AvatarBadge avatarId={preset.id} size="md" />
@@ -408,7 +407,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                 onClick={onSwitchToSignIn}
                 className="text-sm font-semibold text-slate-600 hover:text-slate-900"
               >
-                Already registered? Sign In
+                Already registered?log in 
               </button>
             </div>
           </form>

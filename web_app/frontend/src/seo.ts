@@ -14,6 +14,7 @@ export type AppView =
   | 'resume_builder'
   | 'role_selection'
   | 'resume_integration'
+  | 'coming_soon'
   | 'not_found';
 
 interface ViewSeoConfig {
@@ -124,6 +125,12 @@ export const VIEW_SEO: Record<AppView, ViewSeoConfig> = {
     path: '/profile',
     title: 'Candidate Profile | FirstInterview',
     description: 'Manage your candidate profile, target role, skills, and avatar.',
+    robots: 'noindex, nofollow',
+  },
+  coming_soon: {
+    path: '/coming-soon',
+    title: 'Coming Soon | FirstInterview',
+    description: 'This feature is coming soon. Happy coding, well preparation.',
     robots: 'noindex, nofollow',
   },
   not_found: {

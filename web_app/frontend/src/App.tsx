@@ -36,6 +36,7 @@ import SignUpPage from './components/SignUpPage'
 import ProfilePage, { type CandidateProfile } from './components/ProfilePage'
 import AvatarBadge from './components/AvatarBadge'
 import NotFoundPage from './components/NotFoundPage'
+import ComingSoonPage from './components/ComingSoonPage'
 import { VIEW_SEO, getViewFromLocation, applySeoForView, type AppView } from './seo'
 import { apiUrl } from './config/api'
 
@@ -59,6 +60,15 @@ function App() {
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [comingSoonFeature, setComingSoonFeature] = useState('');
+
+  const openComingSoon = (featureName: string) => {
+    setComingSoonFeature(featureName);
+    setMobileMenuOpen(false);
+    setShowAuthModal(false);
+    setView('coming_soon');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // Check auth profile on load and handle browser back/forward navigation
   useEffect(() => {
@@ -207,6 +217,7 @@ function App() {
         onClose={() => setShowAuthModal(false)}
         onContinue={handleAuthContinue}
         onOpenSignUpPage={openSignUp}
+        onOpenComingSoon={openComingSoon}
       />
 
       {view !== 'coding_copilot' && (
@@ -314,7 +325,11 @@ function App() {
                           </div>
                         </button>
 
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Collaboration Mode')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
                             <Users className="w-4 h-4" />
                           </div>
@@ -322,7 +337,7 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Collaboration Mode</div>
                             <div className="text-xs text-slate-500">Practice with peers</div>
                           </div>
-                        </a>
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -335,7 +350,11 @@ function App() {
                   <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
                     <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
                       <div className="grid gap-1">
-                        <button className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Notes')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-yellow-50 text-yellow-600 rounded-lg group-hover/item:bg-yellow-100 transition-colors">
                             <Edit3 className="w-4 h-4" />
                           </div>
@@ -358,7 +377,11 @@ function App() {
                           </div>
                         </button>
 
-                        <button className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Documents')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-slate-50 text-slate-600 rounded-lg group-hover/item:bg-slate-100 transition-colors">
                             <File className="w-4 h-4" />
                           </div>
@@ -379,7 +402,11 @@ function App() {
                   <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
                     <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
                       <div className="grid gap-1">
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Blog')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
                             <FileText className="w-4 h-4" />
                           </div>
@@ -387,9 +414,13 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Blog</div>
                             <div className="text-xs text-slate-500">Latest interview tips & news</div>
                           </div>
-                        </a>
+                        </button>
 
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item font-medium">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Ultimate Job Hunt Guide')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item font-medium w-full text-left"
+                        >
                           <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
                             <Download className="w-4 h-4" />
                           </div>
@@ -397,9 +428,13 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Ultimate Job Hunt Guide</div>
                             <div className="text-xs text-slate-500 italic text-blue-500">Free download</div>
                           </div>
-                        </a>
+                        </button>
 
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Career Glossary')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover/item:bg-purple-100 transition-colors">
                             <BookOpen className="w-4 h-4" />
                           </div>
@@ -407,9 +442,13 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Career Glossary</div>
                             <div className="text-xs text-slate-500">Key industry terms explained</div>
                           </div>
-                        </a>
+                        </button>
 
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Interview Question Bank')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
                             <HelpCircle className="w-4 h-4" />
                           </div>
@@ -417,9 +456,13 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Interview Question Bank</div>
                             <div className="text-xs text-slate-500">1000+ top company questions</div>
                           </div>
-                        </a>
+                        </button>
 
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Contact Us')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
                             <Mail className="w-4 h-4" />
                           </div>
@@ -427,9 +470,13 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Contact Us</div>
                             <div className="text-xs text-slate-500">Get in touch with our team</div>
                           </div>
-                        </a>
+                        </button>
 
-                        <a href="#" className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item">
+                        <button
+                          type="button"
+                          onClick={() => openComingSoon('Discounts')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                        >
                           <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
                             <Tag className="w-4 h-4" />
                           </div>
@@ -437,12 +484,18 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Discounts</div>
                             <div className="text-xs text-slate-500">Student & partner savings</div>
                           </div>
-                        </a>
+                        </button>
                       </div>
                     </div>
                   </div>
                 </div>
-                <a href="#" className="hover:text-slate-900 transition-colors flex items-center gap-1">About Us <ChevronDown className="w-3 h-3" /></a>
+                <button
+                  type="button"
+                  onClick={() => openComingSoon('About Us')}
+                  className="hover:text-slate-900 transition-colors flex items-center gap-1"
+                >
+                  About Us
+                </button>
               </div>
 
               <div className="flex items-center gap-2 sm:gap-4">
@@ -465,7 +518,7 @@ function App() {
                       onClick={openSignIn}
                       className="hidden sm:inline-flex px-3 sm:px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
                     >
-                      Sign In
+                      log In
                     </button>
                     <button
                       onClick={startInterview}
@@ -542,7 +595,7 @@ function App() {
                     onClick={() => { setMobileMenuOpen(false); openSignIn(); }}
                     className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
                   >
-                    Sign In
+                    log In
                   </button>
                 )}
               </div>
@@ -555,6 +608,14 @@ function App() {
       <main>
         {view === 'landing' && (
           <LandingPage onStart={startInterview} onNavigate={setView} />
+        )}
+
+        {view === 'coming_soon' && (
+          <ComingSoonPage
+            featureName={comingSoonFeature}
+            onGoHome={() => setView('landing')}
+            onNavigate={setView}
+          />
         )}
 
         {view === 'not_found' && (

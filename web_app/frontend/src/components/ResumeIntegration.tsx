@@ -97,19 +97,33 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({ onBack, selectedJ
           <div className="lg:col-span-2 space-y-8">
             <div className="bg-white rounded-[2.5rem] p-10 border border-slate-100 shadow-2xl">
               <div className="flex flex-col md:flex-row gap-10 items-center mb-10">
-                <div className="relative">
-                  <svg className="w-32 h-32 transform -rotate-90">
-                    <circle cx="64" cy="64" r="58" stroke="currentColor" strokeWidth="10" fill="transparent" className="text-slate-100" />
+                <div className="relative w-32 h-32 shrink-0">
+                  <svg viewBox="0 0 128 128" className="w-full h-full transform -rotate-90">
                     <circle
-                      cx="64" cy="64" r="58" stroke="currentColor" strokeWidth="10" fill="transparent"
-                      strokeDasharray={364.4}
-                      strokeDashoffset={364.4 - (364.4 * analysis.match_score) / 100}
+                      cx="64"
+                      cy="64"
+                      r="54"
+                      stroke="currentColor"
+                      strokeWidth="10"
+                      fill="transparent"
+                      className="text-slate-100"
+                    />
+                    <circle
+                      cx="64"
+                      cy="64"
+                      r="54"
+                      stroke="currentColor"
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      fill="transparent"
+                      strokeDasharray={339.29}
+                      strokeDashoffset={339.29 - (339.29 * Math.max(0, Math.min(100, analysis.match_score))) / 100}
                       className="text-emerald-500 transition-all duration-1000 ease-out"
                     />
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-2xl font-black">{analysis.match_score}%</span>
-                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Match</span>
+                    <span className="text-2xl font-black leading-none">{analysis.match_score}%</span>
+                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Match</span>
                   </div>
                 </div>
                 <div>
