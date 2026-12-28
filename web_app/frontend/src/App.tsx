@@ -62,6 +62,24 @@ function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('firstinterview_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem('firstinterview_theme', isDark ? 'dark' : 'light');
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [isDark]);
+
+  const toggleTheme = () => setIsDark((prev) => !prev);
 
   const openComingSoon = (featureName: string) => {
     setComingSoonFeature(featureName);
@@ -628,6 +646,8 @@ function App() {
             onOpenHub={() => setView('preparation_hub')}
             onProfileUpdated={handleProfileUpdated}
             onSignOut={handleLogout}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
           />
         )}
 

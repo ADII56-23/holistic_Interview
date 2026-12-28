@@ -97,7 +97,7 @@ const BookReader: React.FC<BookReaderProps> = ({ bookId, onClose, title, preview
   return (
     <div
       className={`fixed inset-0 z-[100] flex flex-col bg-slate-900/90 backdrop-blur-sm transition-all ${
-        isFullscreen ? 'p-0' : 'p-4 md:p-8'
+        isFullscreen ? 'p-0' : 'p-2 sm:p-4 md:p-8'
       }`}
     >
       <div className="max-w-6xl mx-auto w-full h-full flex flex-col bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200">

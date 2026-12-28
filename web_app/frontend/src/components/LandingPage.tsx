@@ -118,7 +118,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
           <div className="space-y-5">
             <button
               onClick={onStart}
-              className="px-8 py-3 bg-slate-950 text-white rounded-[2rem] font-bold text-lg hover:bg-slate-800 transition-all shadow-lg active:scale-90"
+              className="hero-cta-btn px-8 py-3 bg-slate-950 text-white rounded-[2rem] font-bold text-lg hover:bg-slate-800 transition-all shadow-lg active:scale-90"
             >
               Land more interviews for free
             </button>
@@ -179,7 +179,14 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
               alt="Candidates preparing with FirstInterview AI mock interview platform"
               loading="eager"
               fetchPriority="high"
-              className="w-full max-w-[650px] h-auto object-contain transform lg:scale-110 lg:translate-x-4"
+              className="hero-img-light w-full max-w-[650px] h-auto object-contain transform lg:scale-110 lg:translate-x-4"
+            />
+            <img
+              src="/hero-illustration-dark.jpg"
+              alt="Candidates preparing with FirstInterview AI mock interview platform"
+              loading="eager"
+              fetchPriority="high"
+              className="hero-img-dark hidden w-full max-w-[650px] h-auto object-contain transform lg:scale-110 lg:translate-x-4"
             />
           </div>
         </div>
@@ -349,7 +356,13 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
                   src="/community-illustration.svg"
                   alt="Candidates and recruiters using FirstInterview community tools"
                   loading="lazy"
-                  className="h-48 w-auto grayscale"
+                  className="theme-img-light h-48 w-auto grayscale"
+                />
+                <img
+                  src="/community-illustration-dark.jpg"
+                  alt="Candidates and recruiters using FirstInterview community tools"
+                  loading="lazy"
+                  className="theme-img-dark hidden h-40 sm:h-52 max-w-full w-auto object-contain"
                 />
               </div>
             </div>

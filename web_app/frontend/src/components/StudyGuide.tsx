@@ -174,22 +174,22 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
               {data.introduction}
             </p>
 
-            <div className="bg-white rounded-[2.5rem] p-8 lg:p-12 border border-slate-100 shadow-xl shadow-slate-200/20 mb-12 relative overflow-hidden">
+            <div className="bg-white rounded-2xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-12 border border-slate-100 shadow-xl shadow-slate-200/20 mb-10 sm:mb-12 relative overflow-hidden">
               <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
                 <BookOpen className="w-64 h-64" />
               </div>
 
               <div className="relative z-10">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center font-black">
+                  <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center font-black shrink-0">
                     {activeTopicIdx + 1}
                   </div>
-                  <h2 className="text-3xl font-black text-slate-900 m-0 leading-tight">
+                  <h2 className="text-xl sm:text-3xl font-black text-slate-900 m-0 leading-tight">
                     {data.topics[activeTopicIdx].title}
                   </h2>
                 </div>
 
-                <p className="text-xl text-slate-600 leading-relaxed mb-10">
+                <p className="text-base sm:text-xl text-slate-600 leading-relaxed mb-8 sm:mb-10">
                   {data.topics[activeTopicIdx].content}
                 </p>
 

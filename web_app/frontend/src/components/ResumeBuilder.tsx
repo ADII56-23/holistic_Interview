@@ -1070,7 +1070,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                       placeholder="Location"
                       className="h-10 px-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900"
                     />
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input
                         type="text"
                         value={edu.graduation}
@@ -1175,7 +1175,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
           /* ATS Preview */
           <div className="flex justify-center">
             <div
-              className="bg-white w-full max-w-[210mm] p-6 sm:p-12 shadow-xl border border-slate-200 text-slate-900"
+              className="resume-paper-sheet bg-white w-full max-w-[210mm] p-6 sm:p-12 shadow-xl border border-slate-200 text-slate-900"
               style={{ fontFamily: "'Times New Roman', Times, serif" }}
             >
               {/* Header */}

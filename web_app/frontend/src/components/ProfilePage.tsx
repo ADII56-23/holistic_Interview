@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, Upload, X, Check } from 'lucide-react';
+import { ArrowLeft, Camera, Upload, X, Check, Moon, Sun } from 'lucide-react';
 import AvatarBadge, { AVATAR_PRESETS } from './AvatarBadge';
 import { apiUrl } from '../config/api';
 
@@ -21,6 +21,8 @@ interface ProfilePageProps {
   onOpenHub: () => void;
   onProfileUpdated: (updated: CandidateProfile) => void;
   onSignOut: () => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
 }
 
 const TARGET_ROLES = [
@@ -43,9 +45,10 @@ const EXPERIENCE_LEVELS = [
 const ProfilePage: React.FC<ProfilePageProps> = ({
   profile,
   onBack,
-  onOpenHub,
   onProfileUpdated,
   onSignOut,
+  isDark = false,
+  onToggleTheme,
 }) => {
   const [avatar, setAvatar] = useState(profile.avatar || 'avatar-1');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
@@ -181,12 +184,23 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
             Back
           </button>
           <div className="flex items-center gap-4 text-sm font-medium">
-            <button
+            {/* <button
               onClick={onOpenHub}
               className="text-slate-600 hover:text-slate-900 transition-colors"
             >
               Preparation Hub
-            </button>
+            </button> */}
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="w-8 h-8 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:text-slate-900 hover:border-slate-400 transition-all active:scale-95"
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+            )}
             <button
               onClick={onSignOut}
               className="px-4 py-1.5 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors active:scale-95"

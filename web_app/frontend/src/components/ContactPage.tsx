@@ -81,13 +81,60 @@ const ContactPage: React.FC<ContactPageProps> = ({
               Questions about the platform, technical support, product feedback, or partnership inquiries—reach us directly anytime.
             </p>
 
-            {/* Pure White Native Illustration (no tinting, crisp FHD+) */}
+            {/* Bespoke Dual-Theme Editorial SVG Illustration (crisp on white & pure black) */}
             <div className="w-full flex justify-center lg:justify-start mb-8">
-              <img
-                src="/contact-illustration.jpg"
-                alt="FirstInterview support illustration"
-                className="w-full max-w-[290px] h-auto object-contain select-none"
-              />
+              <svg
+                viewBox="0 0 360 220"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                role="img"
+                aria-label="Minimalist editorial illustration of an open message envelope and paper plane"
+                className="contact-svg w-full max-w-[330px] h-auto select-none"
+              >
+                {/* Ground baseline */}
+                <line x1="28" y1="186" x2="332" y2="186" className="contact-stroke-muted" strokeWidth="1.5" strokeLinecap="round" />
+
+                {/* Subtle background document card */}
+                <rect x="64" y="42" width="128" height="108" rx="10" className="contact-fill-card contact-stroke-muted" strokeWidth="1.5" />
+                <line x1="84" y1="64" x2="144" y2="64" className="contact-stroke-ink" strokeWidth="2.5" strokeLinecap="round" />
+                <line x1="84" y1="78" x2="170" y2="78" className="contact-stroke-muted" strokeWidth="2" strokeLinecap="round" />
+                <line x1="84" y1="90" x2="156" y2="90" className="contact-stroke-muted" strokeWidth="2" strokeLinecap="round" />
+
+                {/* Open envelope body */}
+                <rect x="46" y="88" width="164" height="98" rx="12" className="contact-fill-main contact-stroke-ink" strokeWidth="2" />
+                {/* Envelope lower V-fold & upper flap lines */}
+                <path d="M48 94L128 144L208 94" className="contact-stroke-ink" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M48 180L104 132" className="contact-stroke-muted" strokeWidth="1.75" strokeLinecap="round" />
+                <path d="M208 180L152 132" className="contact-stroke-muted" strokeWidth="1.75" strokeLinecap="round" />
+
+                {/* Dotted flight path toward the inquiry form */}
+                <path
+                  d="M174 70C205 42 248 36 286 48"
+                  className="contact-stroke-muted"
+                  strokeWidth="1.75"
+                  strokeDasharray="4 5"
+                  strokeLinecap="round"
+                />
+
+                {/* Crisp paper plane accent */}
+                <path
+                  d="M324 38L276 58L294 67L302 84L324 38Z"
+                  className="contact-fill-accent contact-stroke-accent"
+                  strokeWidth="1.75"
+                  strokeLinejoin="round"
+                />
+                <path d="M324 38L294 67" stroke="#ffffff" strokeWidth="1.5" strokeLinecap="round" />
+
+                {/* Overlapping message bubbles on the right */}
+                <rect x="230" y="96" width="94" height="44" rx="10" className="contact-fill-card contact-stroke-ink" strokeWidth="1.75" />
+                <line x1="246" y1="112" x2="302" y2="112" className="contact-stroke-ink" strokeWidth="2.2" strokeLinecap="round" />
+                <line x1="246" y1="124" x2="286" y2="124" className="contact-stroke-muted" strokeWidth="2" strokeLinecap="round" />
+
+                <rect x="248" y="150" width="76" height="36" rx="10" className="contact-fill-main contact-stroke-ink" strokeWidth="1.75" />
+                <circle cx="268" cy="168" r="2.5" className="contact-fill-accent-dot" />
+                <circle cx="282" cy="168" r="2.5" className="contact-fill-accent-dot" />
+                <circle cx="296" cy="168" r="2.5" className="contact-fill-accent-dot" />
+              </svg>
             </div>
 
             {/* Clean Hairline Contact Details */}

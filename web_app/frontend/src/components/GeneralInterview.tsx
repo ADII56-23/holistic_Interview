@@ -614,12 +614,12 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10 animate-fade-in h-[calc(100vh-120px)] flex flex-col">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 animate-fade-in min-h-[calc(100vh-100px)] lg:h-[calc(100vh-120px)] flex flex-col">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 flex-1">
 
         {/* Left Panel: Question and Transcription */}
-        <div className="lg:col-span-5 flex flex-col gap-6 h-full">
-          <div className="bg-white rounded-[2rem] p-8 border border-slate-100 shadow-xl flex-1 flex flex-col relative overflow-hidden">
+        <div className="lg:col-span-5 flex flex-col gap-5 sm:gap-6 h-full">
+          <div className="bg-white rounded-2xl sm:rounded-[2rem] p-5 sm:p-8 border border-slate-100 shadow-xl flex-1 flex flex-col relative overflow-hidden">
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center gap-3">
                 <div className="px-3 py-1 bg-slate-100 rounded-full text-[10px] font-black uppercase text-slate-500 tracking-widest">
