@@ -6,12 +6,29 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install system dependencies required by ffmpeg, librosa, soundfile, and OpenCV
+# Install system dependencies for media/CV plus compilers/runtimes for the built-in IDE
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     libsndfile1 \
     libgl1 \
     libglib2.0-0 \
+    gcc \
+    g++ \
+    default-jdk-headless \
+    nodejs \
+    npm \
+    golang-go \
+    rustc \
+    php-cli \
+    ruby \
+    lua5.4 \
+    perl \
+    mono-mcs \
+    mono-runtime \
+    r-base-core \
+    bash \
+    sqlite3 \
+    && npm install -g typescript \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
