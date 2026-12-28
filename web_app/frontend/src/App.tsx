@@ -7,7 +7,6 @@ import {
   Paperclip,
   Users,
   ChevronDown,
-  Brain,
   Download,
   HelpCircle,
   Mail,
@@ -269,19 +268,6 @@ function App() {
                           <div>
                             <div className="font-semibold text-slate-900 text-sm">Mock Interview</div>
                             <div className="text-xs text-slate-500">Practice with AI</div>
-                          </div>
-                        </button>
-
-                        <button
-                          onClick={() => setView('quiz')}
-                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                        >
-                          <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
-                            <Brain className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-semibold text-slate-900 text-sm">Topic Quiz</div>
-                            <div className="text-xs text-slate-500">Assess your knowledge</div>
                           </div>
                         </button>
 
@@ -560,12 +546,6 @@ function App() {
                   Mock Interview
                 </button>
                 <button
-                  onClick={() => { setView('quiz'); setMobileMenuOpen(false); }}
-                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                >
-                  Topic Quiz
-                </button>
-                <button
                   onClick={() => { setView('resume_builder'); setMobileMenuOpen(false); }}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
@@ -648,7 +628,12 @@ function App() {
         )}
 
         {view === 'preparation' && (
-          <Preparation onBack={() => setView('preparation_hub')} onStartInterview={proceedToInterview} onRoleChange={setInterviewRole} />
+          <Preparation
+            onBack={() => setView('preparation_hub')}
+            onStartInterview={proceedToInterview}
+            onRoleChange={setInterviewRole}
+            selectedRole={interviewRole}
+          />
         )}
 
         {view === 'general_interview' && (

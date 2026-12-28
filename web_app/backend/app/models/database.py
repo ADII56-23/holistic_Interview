@@ -105,3 +105,17 @@ class SavedResume(Base):
     data = Column(JSON, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class SavedQuiz(Base):
+    __tablename__ = "saved_quizzes"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    share_code = Column(String, unique=True, index=True, nullable=False)
+    user_id = Column(String, ForeignKey("users.id"), index=True, nullable=True)
+    title = Column(String, nullable=False, default="Untitled Quiz")
+    source_name = Column(String, nullable=True)
+    question_type = Column(String, nullable=False, default="mixed")
+    difficulty = Column(String, nullable=False, default="Intermediate")
+    questions = Column(JSON, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)

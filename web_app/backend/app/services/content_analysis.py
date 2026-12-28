@@ -814,5 +814,282 @@ class ContentAnalyzer:
             ),
         }
 
+    async def generate_quiz_from_notes(
+        self,
+        note_text: str,
+        num_questions: int = 10,
+        question_type: str = "mcq",
+        difficulty: str = "Intermediate",
+        user_comment: str = "",
+    ) -> Dict[str, Any]:
+        """Generates structured quiz questions strictly from uploaded study note text."""
+        num_questions = max(1, min(50, int(num_questions)))
+        qtype = question_type if question_type in ("mcq", "multi_select", "fill_blank", "mixed") else "mcq"
+        trimmed = (note_text or "").strip()[:14000]
+        clean_comment = (user_comment or "").strip()[:1000]
+
+        llm = self._get_llm()
+        if llm and len(trimmed) >= 40:
+            try:
+                from langchain_core.prompts import ChatPromptTemplate
+
+                type_rules = {
+                    "mcq": 'Every question must have "type": "mcq", exactly 4 distinct "options", and "correctAnswers" containing EXACTLY 1 string matching one option.',
+                    "multi_select": 'Every question must have "type": "multi_select", 4 to 5 distinct "options", and "correctAnswers" containing 2 or 3 exact strings matching options.',
+                    "fill_blank": 'Every question must have "type": "fill_blank", contain "____" where the key term belongs, "options": [], and "correctAnswers" containing the exact short answer word/phrase.',
+                    "mixed": 'Distribute questions evenly across "mcq" (4 options, 1 correct), "multi_select" (4-5 options, 2-3 correct), and "fill_blank" (contains "____", empty options, 1 short answer).',
+                }[qtype]
+
+                comment_block = (
+                    f"\nAdditional User Instructions (follow carefully while staying grounded in the notes):\n{clean_comment}\n"
+                    if clean_comment
+                    else ""
+                )
+
+                prompt = ChatPromptTemplate.from_template("""
+You are a university exam author. Create EXACTLY {num_questions} assessment questions strictly grounded in the study notes below.
+Difficulty: {difficulty}
+Format rule: {type_rules}
+{comment_block}
+Return ONLY a valid JSON array with no markdown commentary:
+[
+  {{
+    "id": 1,
+    "type": "mcq",
+    "question": "Clear question text",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correctAnswers": ["Option A"],
+    "explanation": "Brief one-sentence explanation grounded in the notes."
+  }}
+]
+
+Study Notes:
+{note_text}
+""")
+                chain = prompt | llm
+                response = await chain.ainvoke({
+                    "num_questions": num_questions,
+                    "difficulty": difficulty,
+                    "type_rules": type_rules,
+                    "comment_block": comment_block,
+                    "note_text": trimmed,
+                })
+                parsed = self._parse_json_response(response.content)
+                if isinstance(parsed, list) and len(parsed) > 0:
+                    normalized = self._normalize_note_questions(parsed[:num_questions], qtype)
+                    if normalized:
+                        return {"questions": normalized, "engine": "ai"}
+            except Exception as e:
+                print(f"Notes quiz AI generation fallback: {e}")
+
+        return {
+            "questions": self._fallback_quiz_from_notes(trimmed, num_questions, qtype, clean_comment),
+            "engine": "notes-analyzer",
+        }
+
+    @staticmethod
+    def _normalize_note_questions(items: List[Dict[str, Any]], requested_type: str) -> List[Dict[str, Any]]:
+        result: List[Dict[str, Any]] = []
+        for idx, item in enumerate(items, start=1):
+            if not isinstance(item, dict):
+                continue
+            q_text = str(item.get("question") or "").strip()
+            if not q_text:
+                continue
+            item_type = str(item.get("type") or requested_type).strip().lower()
+            if item_type not in ("mcq", "multi_select", "fill_blank"):
+                item_type = "mcq" if requested_type == "mixed" else requested_type
+            raw_opts = item.get("options") if isinstance(item.get("options"), list) else []
+            opts = [str(o).strip() for o in raw_opts if str(o).strip()]
+            raw_ans = item.get("correctAnswers")
+            if not isinstance(raw_ans, list):
+                single = item.get("correctAnswer") or item.get("answer")
+                raw_ans = [single] if single else []
+            answers = [str(a).strip() for a in raw_ans if str(a).strip()]
+            if item_type != "fill_blank" and (len(opts) < 2 or not answers):
+                continue
+            if item_type == "fill_blank" and not answers:
+                continue
+            if item_type == "fill_blank" and "____" not in q_text:
+                q_text = f"{q_text.rstrip('.')} (Fill in: ____)"
+            result.append({
+                "id": idx,
+                "type": item_type,
+                "question": q_text,
+                "options": [] if item_type == "fill_blank" else opts,
+                "correctAnswers": answers,
+                "explanation": str(item.get("explanation") or "Refer to the uploaded study notes.").strip(),
+            })
+        return result
+
+    @staticmethod
+    def _fallback_quiz_from_notes(note_text: str, num_questions: int, qtype: str, user_comment: str = "") -> List[Dict[str, Any]]:
+        """Extracts real sentences and key terms from uploaded notes when no LLM API key is configured."""
+        stopwords = {
+            "about", "above", "after", "again", "against", "because", "before", "being", "below",
+            "between", "could", "during", "every", "first", "found", "great", "having", "however",
+            "including", "known", "large", "often", "other", "should", "since", "small", "something",
+            "still", "their", "there", "these", "thing", "think", "those", "through", "under",
+            "using", "where", "which", "while", "within", "without", "would", "years", "based",
+        }
+        raw_sentences = re.split(r"(?<=[.!?])\s+|\n+", note_text or "")
+        sentences = [re.sub(r"\s+", " ", s).strip() for s in raw_sentences if 30 <= len(s.strip()) <= 240]
+        if user_comment:
+            focus_terms = {
+                w.lower() for w in re.findall(r"\b[A-Za-z][A-Za-z0-9-]{2,}\b", user_comment)
+                if w.lower() not in stopwords
+            }
+            if focus_terms:
+                sentences.sort(
+                    key=lambda s: sum(1 for t in focus_terms if t in s.lower()),
+                    reverse=True,
+                )
+        if not sentences:
+            sentences = [
+                "Effective note review combines active recall with spaced repetition to strengthen memory.",
+                "Structured assessments test definitions, multi-factor concepts, and practical recall.",
+                "Breaking complex topics into smaller principles improves accuracy during exams and interviews.",
+            ]
+
+        words = re.findall(r"\b[A-Za-z][A-Za-z0-9-]{4,}\b", note_text or "")
+        freq: Dict[str, int] = {}
+        for w in words:
+            wl = w.lower()
+            if wl not in stopwords:
+                freq[w] = freq.get(w, 0) + 1
+        vocab = [k for k, _ in sorted(freq.items(), key=lambda kv: kv[1], reverse=True)]
+        if len(vocab) < 8:
+            vocab.extend(["Algorithm", "Framework", "Architecture", "Protocol", "Interface", "Database", "Pipeline", "Iteration"])
+        vocab_unique: List[str] = []
+        seen_low = set()
+        for v in vocab:
+            if v.lower() not in seen_low:
+                seen_low.add(v.lower())
+                vocab_unique.append(v)
+
+        def pick_distractors(target: str, count: int = 3) -> List[str]:
+            pool = [v for v in vocab_unique if v.lower() != target.lower()]
+            random.shuffle(pool)
+            return pool[:count]
+
+        questions: List[Dict[str, Any]] = []
+        type_cycle = ["mcq", "multi_select", "fill_blank"]
+
+        for i in range(num_questions):
+            chosen_type = type_cycle[i % 3] if qtype == "mixed" else qtype
+            sentence = sentences[i % len(sentences)]
+            sent_words = [
+                w for w in re.findall(r"\b[A-Za-z][A-Za-z0-9-]{4,}\b", sentence)
+                if w.lower() not in stopwords
+            ]
+            keyword = sent_words[0] if sent_words else vocab_unique[i % len(vocab_unique)]
+            blanked = re.sub(rf"\b{re.escape(keyword)}\b", "____", sentence, count=1, flags=re.IGNORECASE)
+            if "____" not in blanked:
+                blanked = f"{sentence.rstrip('.')} — key term: ____"
+
+            if chosen_type == "fill_blank":
+                questions.append({
+                    "id": i + 1,
+                    "type": "fill_blank",
+                    "question": f"Complete the statement from your notes: {blanked}",
+                    "options": [],
+                    "correctAnswers": [keyword],
+                    "explanation": f"In your notes: \"{sentence}\"",
+                })
+            elif chosen_type == "multi_select":
+                unique_sent_terms: List[str] = []
+                for tw in sent_words:
+                    if tw.lower() not in {x.lower() for x in unique_sent_terms}:
+                        unique_sent_terms.append(tw)
+                correct_terms = unique_sent_terms[:2] if len(unique_sent_terms) >= 2 else [keyword]
+                if len(correct_terms) == 1:
+                    extra = vocab_unique[(i + 1) % len(vocab_unique)]
+                    if extra.lower() != correct_terms[0].lower():
+                        correct_terms.append(extra)
+                distractors = [v for v in vocab_unique if v.lower() not in {c.lower() for c in correct_terms}][:2]
+                options = correct_terms + distractors
+                random.shuffle(options)
+                questions.append({
+                    "id": i + 1,
+                    "type": "multi_select",
+                    "question": f"Select all terms that directly appear in this concept from your notes: \"{blanked}\"",
+                    "options": options,
+                    "correctAnswers": correct_terms,
+                    "explanation": f"Source excerpt: \"{sentence}\"",
+                })
+            else:
+                distractors = pick_distractors(keyword, 3)
+                options = [keyword] + distractors
+                random.shuffle(options)
+                questions.append({
+                    "id": i + 1,
+                    "type": "mcq",
+                    "question": f"Based on your notes, which term correctly completes this statement? {blanked}",
+                    "options": options,
+                    "correctAnswers": [keyword],
+                    "explanation": f"From your notes: \"{sentence}\"",
+                })
+
+        return questions
+
+    async def generate_role_documentation(self, role_title: str, jd_text: str) -> Dict[str, Any]:
+        """Generates structured role documentation (tech, skills, career path, roadmap, books, interview focus) from a custom JD."""
+        clean_title = (role_title or "Custom Role").strip() or "Custom Role"
+        trimmed = (jd_text or "").strip()[:10000]
+        llm = self._get_llm()
+        if llm and len(trimmed) >= 30:
+            try:
+                from langchain_core.prompts import ChatPromptTemplate
+
+                prompt = ChatPromptTemplate.from_template("""
+You are a senior career mentor and hiring manager. Analyze the job description below for the role "{role_title}" and generate crisp, specific, practical preparation documentation.
+
+Return ONLY valid JSON with this exact schema (no markdown fences):
+{{
+  "title": "{role_title}",
+  "summary": "1-2 sentence role summary.",
+  "technologies": [
+    {{ "category": "Category name", "items": ["Tool 1", "Tool 2"] }}
+  ],
+  "skills": {{
+    "core": ["Skill 1", "Skill 2", "Skill 3", "Skill 4", "Skill 5"],
+    "soft": ["Soft skill 1", "Soft skill 2", "Soft skill 3"],
+    "certifications": ["Cert 1", "Cert 2"]
+  }},
+  "careerPath": [
+    {{ "level": "Entry / Junior", "years": "0-2 yrs", "focus": "Short description" }},
+    {{ "level": "Mid-Level", "years": "2-5 yrs", "focus": "Short description" }},
+    {{ "level": "Senior", "years": "5-8 yrs", "focus": "Short description" }},
+    {{ "level": "Lead / Principal", "years": "8+ yrs", "focus": "Short description" }}
+  ],
+  "roadmap": [
+    {{ "phase": "Phase 1: ...", "duration": "Weeks 1-3", "topics": ["Topic 1", "Topic 2"], "milestone": "Concrete deliverable" }},
+    {{ "phase": "Phase 2: ...", "duration": "Weeks 4-7", "topics": ["Topic 1", "Topic 2"], "milestone": "Concrete deliverable" }},
+    {{ "phase": "Phase 3: ...", "duration": "Weeks 8-12", "topics": ["Topic 1", "Topic 2"], "milestone": "Concrete deliverable" }}
+  ],
+  "books": [
+    {{ "title": "Real Book Title", "author": "Author Name", "focus": "One-line practical reason to read" }}
+  ],
+  "interviewFocus": [
+    {{ "round": "Round name", "details": "What is evaluated" }}
+  ],
+  "practiceTopics": ["Topic 1", "Topic 2", "Topic 3", "Topic 4", "Topic 5"]
+}}
+
+Job Description:
+{jd_text}
+""")
+                chain = prompt | llm
+                response = await chain.ainvoke({"role_title": clean_title, "jd_text": trimmed})
+                parsed = self._parse_json_response(response.content)
+                if isinstance(parsed, dict) and parsed.get("technologies") and parsed.get("roadmap"):
+                    parsed["title"] = parsed.get("title") or clean_title
+                    parsed["jd"] = trimmed
+                    return {"guide": parsed, "engine": "ai"}
+            except Exception as e:
+                print(f"Role documentation AI generation fallback: {e}")
+
+        return {"guide": None, "engine": "fallback"}
+
 
 content_analyzer = ContentAnalyzer()

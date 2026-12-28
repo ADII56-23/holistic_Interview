@@ -143,36 +143,40 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
 
       {/* Logo Strip */}
       <div className="max-w-7xl mx-auto px-6 pb-20">
-        <div className="flex flex-col md:flex-row items-center gap-8 md:gap-16 border-t border-slate-100 pt-10">
-          <p className="text-sm font-medium text-slate-400 whitespace-nowrap">Users landed roles at</p>
-          <div className="flex flex-wrap gap-6 md:gap-8 items-center opacity-60 text-slate-600">
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9" opacity="0.25"/><path d="M12 6v12M6 12h12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"/></svg>
-              AriseHealth
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6 md:gap-12 border-t border-slate-100 pt-10">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+            Users landed roles at
+          </p>
+          <div className="flex flex-wrap justify-center md:justify-end items-center gap-x-8 gap-y-5 text-slate-400 select-none">
+            <span className="text-lg font-semibold tracking-tight hover:text-slate-700 transition-colors">
+              Google
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold tracking-wider uppercase">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 15l3-4 2 2 3-4"/></svg>
-              2020INC
+            <span className="inline-flex items-center gap-2 text-base font-semibold tracking-tight hover:text-slate-700 transition-colors">
+              <svg className="w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <rect x="0" y="0" width="7" height="7" />
+                <rect x="9" y="0" width="7" height="7" />
+                <rect x="0" y="9" width="7" height="7" />
+                <rect x="9" y="9" width="7" height="7" />
+              </svg>
+              Microsoft
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><polygon points="12,3 21,19 3,19"/></svg>
-              The Paak
+            <span className="text-lg font-bold tracking-tight lowercase hover:text-slate-700 transition-colors">
+              amazon
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
-              Ephicient
+            <span className="inline-flex items-center gap-1.5 text-base font-semibold tracking-tight hover:text-slate-700 transition-colors">
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                <path d="M4 16c0-4.5 2-8 4.2-8 2.2 0 3.8 8 6.8 8 2.4 0 5-3.5 5-8" strokeLinecap="round" />
+              </svg>
+              Meta
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold tracking-tight">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M4 17l6-10 4 6 6-8"/></svg>
-              Northstar
+            <span className="text-base font-bold tracking-tight hover:text-slate-700 transition-colors">
+              Deloitte<span className="text-slate-500">.</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="7" height="14" rx="2"/><rect x="13" y="9" width="7" height="10" rx="2" opacity="0.5"/></svg>
-              Kinetix
+            <span className="text-base font-serif font-bold tracking-wide lowercase hover:text-slate-700 transition-colors">
+              pwc
             </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-semibold tracking-tight">
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/></svg>
-              Vertex
+            <span className="text-lg font-bold tracking-tight lowercase hover:text-slate-700 transition-colors">
+              stripe
             </span>
           </div>
         </div>
@@ -250,48 +254,72 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {/* Main Card */}
-              <div className="lg:col-span-1 bg-slate-50/50 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
-                <div className="space-y-6">
-                  <p className="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-700 leading-[1.3]">
-                    "We partner with <span className="text-slate-900">FirstInterview</span> because they are the most seamless CV polishing tool in the market empowered by AI"
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {/* Testimonial 1 */}
+              <article className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200 flex flex-col justify-between shadow-sm hover:border-slate-300 hover:shadow-md transition-all">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-0.5 text-amber-500 text-sm" aria-label="5 out of 5 stars">
+                      <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-400">Mock Interview</span>
+                  </div>
+                  <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed">
+                    "The real-time pace and filler-word feedback immediately showed me where I was rushing. After a week of HireVue and phone screen drills, my actual recruiter call felt effortless."
                   </p>
-                  <a href="/preparation-hub" onClick={(e) => handleInternalLink(e, 'preparation_hub')} className="inline-block text-blue-500 font-bold hover:underline">Read more</a>
                 </div>
-                <div className="mt-8 sm:mt-12 flex items-center gap-4">
-                  <AvatarBadge avatarId="avatar-1" size="md" className="w-12 h-12 border-2 border-white shadow-sm" />
-                  <span className="font-bold text-slate-900">CUHK MBA Programme</span>
-                </div>
-              </div>
-
-              {/* Sarah's Card */}
-              <div className="bg-slate-50/50 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
-                <p className="text-base sm:text-lg font-medium text-slate-600 leading-relaxed italic">
-                  "Tried chatgpt for weeks and got zero interviews... FirstInterview got me 3 callbacks in the first month?? actually sounds like me and takes 2 mins. worth every $$"
-                </p>
-                <div className="mt-8 sm:mt-12 flex items-center gap-4">
-                  <AvatarBadge avatarId="avatar-2" size="md" className="w-12 h-12 border-2 border-white shadow-sm" />
-                  <div>
-                    <h3 className="font-bold text-slate-900">Sarah</h3>
-                    <p className="text-sm text-slate-500">Product Manager @ Google</p>
+                <div className="mt-6 pt-5 border-t border-slate-100 flex items-center gap-3">
+                  <AvatarBadge avatarId="avatar-1" size="md" className="w-10 h-10 border border-slate-200 shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">Rohan Kulkarni</h3>
+                    <p className="text-xs text-slate-500 truncate">Software Engineer · Amazon</p>
                   </div>
                 </div>
-              </div>
+              </article>
 
-              {/* Michael's Card */}
-              <div className="bg-slate-50/50 rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-10 border border-slate-100 flex flex-col justify-between group hover:bg-white hover:shadow-2xl hover:border-blue-100 transition-all duration-500">
-                <p className="text-base sm:text-lg font-medium text-slate-600 leading-relaxed italic">
-                  "Been using FirstInterview for the past month and wow... applied to 40 jobs already and got 4 interviews! Usually I'd spend forever tweaking each resume but this does it so much better than I could."
-                </p>
-                <div className="mt-8 sm:mt-12 flex items-center gap-4">
-                  <AvatarBadge avatarId="avatar-3" size="md" className="w-12 h-12 border-2 border-white shadow-sm" />
-                  <div>
-                    <h3 className="font-bold text-slate-900">Michael</h3>
-                    <p className="text-sm text-slate-500">Business Analyst @ PwC</p>
+              {/* Testimonial 2 */}
+              <article className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200 flex flex-col justify-between shadow-sm hover:border-slate-300 hover:shadow-md transition-all">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-0.5 text-amber-500 text-sm" aria-label="5 out of 5 stars">
+                      <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-400">Resume Builder</span>
+                  </div>
+                  <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed">
+                    "I rebuilt my resume around the exact job description gaps flagged in the analyzer. The clean ATS PDF export saved me hours and helped me land three product callbacks in two weeks."
+                  </p>
+                </div>
+                <div className="mt-6 pt-5 border-t border-slate-100 flex items-center gap-3">
+                  <AvatarBadge avatarId="avatar-2" size="md" className="w-10 h-10 border border-slate-200 shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">Sarah Lin</h3>
+                    <p className="text-xs text-slate-500 truncate">Product Manager · Google</p>
                   </div>
                 </div>
-              </div>
+              </article>
+
+              {/* Testimonial 3 */}
+              <article className="bg-white rounded-2xl p-6 sm:p-7 border border-slate-200 flex flex-col justify-between shadow-sm hover:border-slate-300 hover:shadow-md transition-all">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-0.5 text-amber-500 text-sm" aria-label="5 out of 5 stars">
+                      <span>★</span><span>★</span><span>★</span><span>★</span><span>★</span>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-400">Role Guides</span>
+                  </div>
+                  <p className="text-sm sm:text-[15px] text-slate-700 leading-relaxed">
+                    "Having the role roadmap, required tools, and practice quiz generated from my own study notes in one workspace kept my interview prep structured and focused from day one."
+                  </p>
+                </div>
+                <div className="mt-6 pt-5 border-t border-slate-100 flex items-center gap-3">
+                  <AvatarBadge avatarId="avatar-3" size="md" className="w-10 h-10 border border-slate-200 shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">Michael Grant</h3>
+                    <p className="text-xs text-slate-500 truncate">Business Analyst · PwC</p>
+                  </div>
+                </div>
+              </article>
             </div>
           </div>
         </section>
@@ -318,7 +346,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
                   <li><a href="/library" onClick={(e) => handleInternalLink(e, 'library')} className="hover:text-slate-900 transition-colors">Book library</a></li>
                   <li><a href="/preparation-hub" onClick={(e) => handleInternalLink(e, 'preparation_hub')} className="hover:text-slate-900 transition-colors">AI Interview Prep</a></li>
                   <li><a href="/mock-interview" onClick={(e) => handleInternalLink(e, 'preparation')} className="hover:text-slate-900 transition-colors">AI Mock Interview</a></li>
-                  <li><a href="/quiz" onClick={(e) => handleInternalLink(e, 'quiz')} className="hover:text-slate-900 transition-colors">Topic Quiz</a></li>
+                  <li><a href="/quiz" onClick={(e) => handleInternalLink(e, 'quiz')} className="hover:text-slate-900 transition-colors">Quizzes</a></li>
                 </ul>
               </div>
 
