@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Compass, Sparkles } from 'lucide-react';
+import { ArrowLeft, Compass } from 'lucide-react';
 import type { AppView } from '../seo';
 
 interface ComingSoonPageProps {

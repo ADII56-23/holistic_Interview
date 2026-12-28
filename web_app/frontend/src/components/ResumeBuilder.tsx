@@ -626,7 +626,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
             <span className="text-slate-300">|</span>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <FileText className="w-5 h-5 text-slate-700" />
-              ATS Resume Builder
+              AI Resume Builder
             </h1>
           </div>
 
