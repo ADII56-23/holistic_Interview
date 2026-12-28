@@ -44,11 +44,12 @@ def _extract_docx_text(content: bytes) -> str:
     return "\n".join(paragraphs)
 
 
-def _extract_uploaded_note_text(filename: str, content: bytes) -> str:
+def _extract_uploaded_note_text(filename: str, content: bytes, max_pages: Optional[int] = None) -> str:
     ext = (filename or "").lower().rsplit(".", 1)[-1]
     if ext == "pdf":
         reader = PdfReader(BytesIO(content))
-        parts = [page.extract_text() or "" for page in reader.pages]
+        pages = reader.pages[:max_pages] if max_pages else reader.pages
+        parts = [page.extract_text() or "" for page in pages]
         return "\n".join(parts).strip()
     if ext == "docx":
         return _extract_docx_text(content).strip()

@@ -10,11 +10,13 @@ export type AppView =
   | 'hirevue_interview'
   | 'phone_interview'
   | 'library'
+  | 'notes'
   | 'coding_copilot'
   | 'resume_builder'
   | 'role_selection'
   | 'resume_integration'
   | 'coming_soon'
+  | 'contact'
   | 'not_found';
 
 interface ViewSeoConfig {
@@ -109,6 +111,13 @@ export const VIEW_SEO: Record<AppView, ViewSeoConfig> = {
       'Browse and read curated technical, behavioral, system design, and career advancement books in one searchable library.',
     robots: 'index, follow',
   },
+  notes: {
+    path: '/notes',
+    title: 'Community Study Notes — AI-Reviewed Interview Prep | FirstInterview',
+    description:
+      'Browse, preview, download, and share peer-uploaded interview prep notes reviewed by AI for safety and quality.',
+    robots: 'index, follow',
+  },
   interview: {
     path: '/interview',
     title: 'Live Video Interview Recorder | FirstInterview',
@@ -132,6 +141,12 @@ export const VIEW_SEO: Record<AppView, ViewSeoConfig> = {
     title: 'Coming Soon | FirstInterview',
     description: 'This feature is coming soon. Happy coding, well preparation.',
     robots: 'noindex, nofollow',
+  },
+  contact: {
+    path: '/contact',
+    title: 'Contact Us | FirstInterview',
+    description: 'Get in touch with the FirstInterview team for questions, feedback, bug reports, or partnerships.',
+    robots: 'index, follow',
   },
   not_found: {
     path: '/404',

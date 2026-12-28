@@ -2,7 +2,7 @@ import json
 import os
 import random
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class ContentAnalyzer:
@@ -1090,6 +1090,120 @@ Job Description:
                 print(f"Role documentation AI generation fallback: {e}")
 
         return {"guide": None, "engine": "fallback"}
+
+    @staticmethod
+    def _safety_block_check(combined_text: str) -> Optional[Tuple[str, str]]:
+        """Deterministic safety check that always runs before or without an LLM."""
+        lower = (combined_text or "").lower()
+        patterns = [
+            (
+                "obscene",
+                r"\b(porn|pornography|xxx|nsfw|hentai|nude[s]?|sex\s+video|explicit\s+sex|onlyfans\s+leak|boobs|blowjob|dildo|erotica)\b",
+                "Contains explicit or obscene language that is not allowed in study notes.",
+            ),
+            (
+                "hate_harassment",
+                r"\b(kill\s+all\s+\w+|racial\s+slur|faggot|nigger|chink|kike|go\s+die|murder\s+them)\b",
+                "Contains hate speech, severe slurs, or abusive harassment.",
+            ),
+            (
+                "harmful",
+                r"\b(how\s+to\s+make\s+a?\s*bomb|build\s+an?\s*explosive|suicide\s+method|how\s+to\s+kill\s+yourself|self[\s-]harm\s+guide|buy\s+illegal\s+drugs|ransomware\s+source|steal\s+credit\s+card)\b",
+                "Contains harmful, dangerous, or illegal instructions.",
+            ),
+            (
+                "spam",
+                r"\b(crypto\s+double|free\s+robux|guaranteed\s+profit\s+signal|telegram\s+pump|click\s+here\s+to\s+claim\s+prize|whatsapp\s+lottery)\b",
+                "Detected spam, scam, or promotional content instead of study notes.",
+            ),
+        ]
+        for category, pattern, reason in patterns:
+            if re.search(pattern, lower):
+                return category, reason
+        return None
+
+    async def moderate_note_content(
+        self,
+        title: str,
+        description: str,
+        note_text: str,
+    ) -> Dict[str, Any]:
+        """Reviews uploaded study notes for safety, obscenity, harm, and relevance before publishing."""
+        clean_title = (title or "").strip()
+        clean_desc = (description or "").strip()
+        sample_text = (note_text or "").strip()[:6000]
+        combined = f"{clean_title}\n{clean_desc}\n{sample_text}"
+
+        blocked = self._safety_block_check(combined)
+        if blocked:
+            category, reason = blocked
+            return {
+                "approved": False,
+                "category": category,
+                "reason": reason,
+                "engine": "safety-filter",
+            }
+
+        llm = self._get_llm()
+        if llm:
+            try:
+                from langchain_core.prompts import ChatPromptTemplate
+
+                prompt = ChatPromptTemplate.from_template("""
+You are a strict content safety moderator for an educational interview-preparation platform called FirstInterview.
+Review the uploaded note below and decide whether it is SAFE and APPROPRIATE to publish publicly for students and job seekers.
+
+REJECT ("approved": false) if it contains ANY of:
+- Obscene, sexually explicit, NSFW, or vulgar/abusive content
+- Hate speech, harassment, slurs, or bullying
+- Harmful, dangerous, self-harm, violence, illegal, or malicious instructions (e.g. malware/phishing/weapons)
+- Spam, scams, ads, or completely inappropriate/off-topic junk
+
+APPROVE ("approved": true) if it is clean, safe, respectful educational, technical, career, resume, or study material.
+
+Return ONLY valid JSON with no markdown fences:
+{{
+  "approved": true,
+  "category": "safe",
+  "reason": "One short, polite sentence explaining the decision."
+}}
+Allowed categories: "safe", "obscene", "hate_harassment", "harmful", "spam", "low_quality".
+
+Title: {title}
+Description: {description}
+Note Excerpt:
+{excerpt}
+""")
+                chain = prompt | llm
+                response = await chain.ainvoke({
+                    "title": clean_title,
+                    "description": clean_desc or "(none)",
+                    "excerpt": sample_text,
+                })
+                parsed = self._parse_json_response(response.content)
+                if isinstance(parsed, dict) and "approved" in parsed:
+                    approved = bool(parsed.get("approved"))
+                    reason = str(parsed.get("reason") or (
+                        "Approved: note is clean and safe for the community."
+                        if approved
+                        else "Rejected by AI moderation policy."
+                    )).strip()
+                    category = str(parsed.get("category") or ("safe" if approved else "harmful")).strip()
+                    return {
+                        "approved": approved,
+                        "category": category,
+                        "reason": reason,
+                        "engine": "ai",
+                    }
+            except Exception as e:
+                print(f"AI note moderation fallback to safety filter: {e}")
+
+        return {
+            "approved": True,
+            "category": "safe",
+            "reason": "Passed automated safety check and approved for the community library.",
+            "engine": "safety-filter",
+        }
 
 
 content_analyzer = ContentAnalyzer()

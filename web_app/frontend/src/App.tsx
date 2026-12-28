@@ -9,7 +9,6 @@ import {
   ChevronDown,
   Download,
   HelpCircle,
-  Mail,
   Tag,
   Book,
   File,
@@ -26,6 +25,7 @@ import GeneralInterview from './components/GeneralInterview'
 import CodingCopilot from './components/CodingCopilot'
 import PhoneInterview from './components/PhoneInterview'
 import Library from './components/Library'
+import NotesPage from './components/NotesPage'
 import ResumeBuilder from './components/ResumeBuilder'
 import RoleSelection from './components/RoleSelection'
 import ResumeIntegration from './components/ResumeIntegration'
@@ -36,6 +36,7 @@ import ProfilePage, { type CandidateProfile } from './components/ProfilePage'
 import AvatarBadge from './components/AvatarBadge'
 import NotFoundPage from './components/NotFoundPage'
 import ComingSoonPage from './components/ComingSoonPage'
+import ContactPage from './components/ContactPage'
 import { VIEW_SEO, getViewFromLocation, applySeoForView, type AppView } from './seo'
 import { apiUrl } from './config/api'
 
@@ -47,6 +48,7 @@ function App() {
   );
   const [interviewRole, setInterviewRole] = useState('Software Engineer');
   const [selectedJD, setSelectedJD] = useState('');
+  const [libraryQuery, setLibraryQuery] = useState('');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
   const [userEmail, setUserEmail] = useState<string | null>(() => localStorage.getItem('user_email'));
@@ -239,7 +241,7 @@ function App() {
                 <button onClick={() => setView('landing')} className="hover:text-slate-900 transition-colors">Home</button>
                 <div className="relative group">
                   <button onClick={() => setView('preparation_hub')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
-                    Features <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
+                    Tools <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
                   </button>
 
                   <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
@@ -337,7 +339,7 @@ function App() {
                       <div className="grid gap-1">
                         <button
                           type="button"
-                          onClick={() => openComingSoon('Notes')}
+                          onClick={() => setView('notes')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
                           <div className="p-2 bg-yellow-50 text-yellow-600 rounded-lg group-hover/item:bg-yellow-100 transition-colors">
@@ -445,20 +447,6 @@ function App() {
 
                         <button
                           type="button"
-                          onClick={() => openComingSoon('Contact Us')}
-                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                        >
-                          <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg group-hover/item:bg-indigo-100 transition-colors">
-                            <Mail className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-semibold text-slate-900 text-sm">Contact Us</div>
-                            <div className="text-xs text-slate-500">Get in touch with our team</div>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
                           onClick={() => openComingSoon('Discounts')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
@@ -476,10 +464,10 @@ function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => openComingSoon('About Us')}
+                  onClick={() => setView('contact')}
                   className="hover:text-slate-900 transition-colors flex items-center gap-1"
                 >
-                  About Us
+                  Contact Us
                 </button>
               </div>
 
@@ -569,12 +557,24 @@ function App() {
                 >
                   Book Library
                 </button>
+                <button
+                  onClick={() => { setView('notes'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Notes
+                </button>
+                <button
+                  onClick={() => { setView('contact'); setMobileMenuOpen(false); }}
+                  className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Contact Us
+                </button>
                 {!userEmail && (
                   <button
                     onClick={() => { setMobileMenuOpen(false); openSignIn(); }}
                     className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
                   >
-                    log In
+                    Log In
                   </button>
                 )}
               </div>
@@ -587,6 +587,14 @@ function App() {
       <main>
         {view === 'landing' && (
           <LandingPage onStart={startInterview} onNavigate={setView} />
+        )}
+
+        {view === 'contact' && (
+          <ContactPage
+            onBack={() => setView('landing')}
+            defaultName={userProfile?.full_name || ''}
+            defaultEmail={userEmail || ''}
+          />
         )}
 
         {view === 'coming_soon' && (
@@ -656,7 +664,14 @@ function App() {
         )}
 
         {view === 'library' && (
-          <Library />
+          <Library initialQuery={libraryQuery} />
+        )}
+
+        {view === 'notes' && (
+          <NotesPage
+            defaultAuthorName={userProfile?.full_name || ''}
+            currentUserId={(userProfile as any)?.id || null}
+          />
         )}
 
         {view === 'coding_copilot' && (
@@ -674,6 +689,11 @@ function App() {
               setInterviewRole(role);
               setSelectedJD(jd);
               setView('preparation');
+            }}
+            onSearchBook={(bookTitle) => {
+              setLibraryQuery(bookTitle);
+              setView('library');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
         )}

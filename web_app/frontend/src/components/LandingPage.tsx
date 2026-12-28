@@ -1,7 +1,42 @@
-import React, { useState } from 'react';
-import { CloudUpload, Search, Sparkles, Twitter, Instagram, Share2, Check, Copy } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CloudUpload, Search, Sparkles, Twitter, Instagram, Share2, Check, Copy, ArrowRight, Plus } from 'lucide-react';
 import AvatarBadge from './AvatarBadge';
 import type { AppView } from '../seo';
+
+const CAREER_ROLES = [
+  'Software Engineer',
+  'Data Analyst',
+  'Product Manager',
+  'UX/UI Designer',
+  'Business Analyst',
+  'QA Engineer',
+  'Marketing Specialist',
+  'Sales Representative',
+  'HR Specialist',
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'How does AI interview practice work?',
+    a: 'Choose your role and interview mode—General, HireVue video, or Phone audio. FirstInterview asks tailored questions, transcribes your spoken answers in real time, tracks key delivery metrics (speaking pace/WPM, filler words, eye contact, and voice stability), and gives actionable feedback after each session.',
+  },
+  {
+    q: 'What types of interview questions can I practice?',
+    a: 'You can practice behavioral, technical, role-specific, and custom job-description questions across all three interview modes. You can also code live in the built-in IDE or upload PDF and Word study notes to generate single-choice, multi-select, and fill-in-the-blank quizzes.',
+  },
+  {
+    q: 'Is my interview practice data secure and private?',
+    a: 'Yes. Account passwords are hashed securely and authenticated endpoints require your personal session token. Audio and video analysis runs only during your active practice sessions, and saved resumes or quizzes are scoped to your account—you control what you choose to share.',
+  },
+  {
+    q: 'How quickly can I see improvement in my interview skills?',
+    a: 'Most candidates spot quick wins—like trimming filler words, pacing answers steadily, and structuring stories clearly—within their first 2 to 3 mock sessions. Combining live feedback with the ATS Resume Builder and Notes-to-Quiz helps reinforce both delivery and subject mastery.',
+  },
+  {
+    q: 'Can I practice for specific companies or roles?',
+    a: 'Absolutely. Use the Role-Specific guide to explore technologies, skillsets, career paths, roadmaps, books, and sample job descriptions across 10+ roles—or paste any custom job description directly to generate tailored documentation and mock interview questions.',
+  },
+];
 
 interface LandingPageProps {
   onStart: () => void;
@@ -11,6 +46,15 @@ interface LandingPageProps {
 const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [roleIdx, setRoleIdx] = useState(0);
+  const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setRoleIdx((prev) => (prev + 1) % CAREER_ROLES.length);
+    }, 2400);
+    return () => window.clearInterval(id);
+  }, []);
 
   const shareUrl = typeof window !== 'undefined' ? window.location.origin : 'https://firstinterview.ai';
   const shareTitle = 'FirstInterview — AI Mock Interview Coach';
@@ -236,6 +280,62 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
           </div>
         </section>
 
+        {/* Role-Specific Career Guidance Section */}
+        <section aria-labelledby="role-specific-heading" className="py-20 bg-white border-t border-slate-100">
+          <div className="max-w-4xl mx-auto px-6 text-center space-y-6">
+            <p className="text-blue-500 font-bold tracking-wide text-sm">
+              Role-Specific Guide
+            </p>
+
+            <h2
+              id="role-specific-heading"
+              className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight"
+            >
+              Unable to choose a career?
+              <span className="block mt-2 text-slate-500 font-semibold text-xl sm:text-3xl">
+                Don&apos;t worry — explore{' '}
+                <span
+                  key={roleIdx}
+                  className="inline-block text-slate-900 underline decoration-blue-400/70 decoration-2 underline-offset-8 animate-role-swap"
+                >
+                  {CAREER_ROLES[roleIdx]}
+                </span>
+              </span>
+            </h2>
+
+            <p className="text-sm sm:text-base text-slate-500 max-w-lg mx-auto leading-relaxed">
+              See skills, roadmaps, books, and job descriptions before you start practicing.
+            </p>
+
+            <div className="pt-1">
+              <a
+                href="/role-selection"
+                onClick={(e) => handleInternalLink(e, 'role_selection')}
+                className="inline-flex items-center gap-2 px-8 py-3.5 bg-slate-950 text-white rounded-full text-sm sm:text-base font-semibold hover:bg-slate-800 hover:-translate-y-0.5 transition-all shadow-lg active:scale-95 group"
+              >
+                Check Out Role-Specific
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </a>
+            </div>
+          </div>
+
+          {/* Subtle Infinite Role Marquee (pauses on hover) */}
+          <div className="marquee-wrap relative max-w-6xl mx-auto mt-12 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+            <div className="animate-soft-marquee flex w-max gap-3 py-1">
+              {[...CAREER_ROLES, ...CAREER_ROLES].map((role, idx) => (
+                <a
+                  key={`${role}-${idx}`}
+                  href="/role-selection"
+                  onClick={(e) => handleInternalLink(e, 'role_selection')}
+                  className="px-4 py-2 rounded-full bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-colors whitespace-nowrap"
+                >
+                  {role}
+                </a>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Testimonials Section */}
         <section aria-labelledby="testimonials-heading" className="py-24 bg-white">
           <div className="max-w-7xl mx-auto px-6">
@@ -323,6 +423,56 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
             </div>
           </div>
         </section>
+        
+        {/* FAQ Section */}
+        <section aria-labelledby="faq-heading" className="py-20 bg-white border-t border-slate-100">
+          <div className="max-w-6xl mx-auto px-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+              {/* Left Heading Column */}
+              <div className="lg:col-span-4 space-y-3">
+                <h2 id="faq-heading" className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug">
+                  Frequently asked questions
+                </h2>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  Quick answers about how FirstInterview works, what you can practice, and how your data is handled.
+                </p>
+              </div>
+
+              {/* Right Hairline Accordion List */}
+              <div className="lg:col-span-8 border-t border-slate-200">
+                {FAQ_ITEMS.map((item, idx) => {
+                  const isOpen = openFaqIdx === idx;
+                  return (
+                    <div key={item.q} className="border-b border-slate-200">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
+                        className="w-full py-5 text-left flex items-center justify-between gap-6 group"
+                      >
+                        <span className="text-sm sm:text-[15px] font-semibold text-slate-900 group-hover:text-slate-600 transition-colors leading-snug">
+                          {item.q}
+                        </span>
+                        <Plus
+                          aria-hidden="true"
+                          className={`w-4 h-4 text-slate-400 group-hover:text-slate-900 shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-45 text-slate-900' : ''
+                          }`}
+                        />
+                      </button>
+                      {isOpen && (
+                        <p className="pb-5 pr-8 text-sm text-slate-600 leading-relaxed animate-fade-in">
+                          {item.a}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Footer Section */}
         <footer className="mt-12 pt-20 pb-10 border-t border-slate-100">
           <div className="max-w-7xl mx-auto px-6">

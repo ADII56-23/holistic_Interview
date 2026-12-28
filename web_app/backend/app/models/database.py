@@ -119,3 +119,24 @@ class SavedQuiz(Base):
     difficulty = Column(String, nullable=False, default="Intermediate")
     questions = Column(JSON, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CommunityNote(Base):
+    __tablename__ = "community_notes"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String, ForeignKey("users.id"), index=True, nullable=True)
+    author_name = Column(String, nullable=False, default="Anonymous")
+    title = Column(String, nullable=False)
+    subject = Column(String, nullable=False, default="Other")
+    description = Column(String, nullable=True)
+    file_name = Column(String, nullable=False)
+    stored_path = Column(String, nullable=False)
+    file_size = Column(Integer, nullable=False, default=0)
+    file_type = Column(String, nullable=False, default="pdf")
+    preview_text = Column(String, nullable=True)
+    status = Column(String, nullable=False, default="approved", index=True)  # approved | rejected
+    moderation_reason = Column(String, nullable=True)
+    moderation_engine = Column(String, nullable=False, default="safety-filter")
+    downloads = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)

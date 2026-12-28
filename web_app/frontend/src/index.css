@@ -11,3 +11,76 @@
         @apply bg-white text-slate-900 font-sans antialiased;
     }
 }
+
+@keyframes roleSwap {
+    0% {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    15%, 85% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes softMarquee {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+@keyframes softFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes softEnter {
+    0% {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.animate-soft-enter {
+    animation: softEnter 0.7s ease-out both;
+}
+
+.animate-role-swap {
+    animation: roleSwap 2.4s ease-in-out both;
+}
+
+.animate-soft-marquee {
+    animation: softMarquee 28s linear infinite;
+}
+
+.animate-soft-float {
+    animation: softFloat 4.5s ease-in-out infinite;
+}
+
+.marquee-wrap:hover .animate-soft-marquee {
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-role-swap,
+    .animate-soft-marquee,
+    .animate-soft-float,
+    .animate-soft-enter {
+        animation: none;
+    }
+}

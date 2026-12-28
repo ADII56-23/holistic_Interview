@@ -1,34 +1,127 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Search, Book, User, Star, ArrowRight, Loader2, X } from 'lucide-react';
-import axios from 'axios';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Search,
+  BookOpen,
+  User,
+  Star,
+  ExternalLink,
+  Loader2,
+  X,
+  AlertCircle,
+  RotateCcw,
+} from 'lucide-react';
 import BookReader from './BookReader';
+import { apiUrl } from '../config/api';
 
 interface BookType {
   id: string;
+  source: 'google' | 'openlibrary';
   title: string;
   authors: string[];
-  thumbnail: string;
+  thumbnail: string | null;
   description: string;
-  previewLink: string;
-  averageRating?: number;
+  previewLink: string | null;
+  averageRating?: number | null;
+  publishedYear?: string | null;
+  categories?: string[];
+}
+
+interface LibraryProps {
+  initialQuery?: string;
 }
 
 const NO_COVER_IMAGE =
-  "data:image/svg+xml;utf8," +
+  'data:image/svg+xml;utf8,' +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 192" fill="none"><rect width="128" height="192" rx="8" fill="#F1F5F9"/><rect x="20" y="32" width="88" height="128" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/><line x1="36" y1="64" x2="92" y2="64" stroke="#64748B" stroke-width="3" stroke-linecap="round"/><line x1="36" y1="80" x2="80" y2="80" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/><text x="64" y="132" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748B">No Cover</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 192" fill="none"><rect width="128" height="192" rx="8" fill="#F8FAFC"/><rect x="18" y="28" width="92" height="136" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/><line x1="34" y1="62" x2="94" y2="62" stroke="#64748B" stroke-width="3" stroke-linecap="round"/><line x1="34" y1="78" x2="80" y2="78" stroke="#CBD5E1" stroke-width="2.5" stroke-linecap="round"/><text x="64" y="132" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#94A3B8">No Cover</text></svg>'
   );
 
-const Library: React.FC = () => {
-  const [query, setQuery] = useState('');
+const QUICK_TOPICS = [
+  'System Design',
+  'Data Structures',
+  'Product Management',
+  'SQL & Analytics',
+  'UX Design',
+  'Career & Interviews',
+];
+
+function stripHtml(text: string): string {
+  return text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+async function searchOpenLibraryDirect(query: string, limit: number): Promise<BookType[]> {
+  const url =
+    `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}` +
+    `&limit=${limit}&fields=key,title,author_name,first_publish_year,cover_i,subject,ratings_average`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Open Library search failed');
+  const data = await res.json();
+  const docs = Array.isArray(data.docs) ? data.docs : [];
+  return docs
+    .filter((doc: any) => doc.title)
+    .map((doc: any) => ({
+      id: String(doc.key || doc.title).replace(/\//g, '-'),
+      source: 'openlibrary' as const,
+      title: String(doc.title).trim(),
+      authors: Array.isArray(doc.author_name) && doc.author_name.length > 0 ? doc.author_name.slice(0, 3) : ['Unknown Author'],
+      thumbnail: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : null,
+      description:
+        Array.isArray(doc.subject) && doc.subject.length > 0
+          ? `Topics: ${doc.subject.slice(0, 4).join(', ')}.`
+          : 'Explore this book and available editions on Open Library.',
+      previewLink: doc.key
+        ? `https://openlibrary.org${doc.key}`
+        : `https://openlibrary.org/search?q=${encodeURIComponent(String(doc.title))}`,
+      averageRating:
+        typeof doc.ratings_average === 'number' && doc.ratings_average > 0
+          ? Math.round(doc.ratings_average * 10) / 10
+          : null,
+      publishedYear: doc.first_publish_year ? String(doc.first_publish_year) : null,
+      categories: Array.isArray(doc.subject) ? doc.subject.slice(0, 3) : [],
+    }));
+}
+
+async function fetchBooks(query: string, limit = 12): Promise<{ books: BookType[]; source: string }> {
+  // 1. Primary: backend cached proxy (Google Books -> Open Library fallback)
+  try {
+    const res = await fetch(apiUrl(`/api/v1/books/search?q=${encodeURIComponent(query)}&limit=${limit}`));
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.books)) {
+        return {
+          books: data.books.map((b: any) => ({
+            ...b,
+            source: b.source === 'openlibrary' ? 'openlibrary' : 'google',
+            description: stripHtml(String(b.description || 'No description available.')),
+          })),
+          source: data.source || 'google',
+        };
+      }
+    }
+  } catch {
+    // Backend unavailable; fall back to direct Open Library lookup
+  }
+
+  // 2. Fallback: direct Open Library lookup (no API key needed)
+  const fallbackBooks = await searchOpenLibraryDirect(query, limit);
+  return { books: fallbackBooks, source: 'openlibrary' };
+}
+
+const Library: React.FC<LibraryProps> = ({ initialQuery = '' }) => {
+  const [query, setQuery] = useState(initialQuery);
+  const [submittedQuery, setSubmittedQuery] = useState('');
   const [books, setBooks] = useState<BookType[]>([]);
+  const [source, setSource] = useState<string>('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [hasSearched, setHasSearched] = useState(false);
+
   const [predictions, setPredictions] = useState<string[]>([]);
   const [showPredictions, setShowPredictions] = useState(false);
-  const [selectedBook, setSelectedBook] = useState<{ id: string; title: string } | null>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
+  const [selectedBook, setSelectedBook] = useState<{ id: string; title: string; previewLink?: string } | null>(null);
 
-  const API_KEY = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY || "";
+  const searchRef = useRef<HTMLDivElement>(null);
+  const suppressPredictionsRef = useRef(false);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -40,232 +133,339 @@ const Library: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    const fetchPredictions = async () => {
-      if (query.length < 3) {
-        setPredictions([]);
-        return;
-      }
+  const handleSearch = useCallback(async (rawQuery: string) => {
+    const clean = rawQuery.trim();
+    if (clean.length < 2) {
+      setError('Please enter at least 2 characters to search.');
+      return;
+    }
 
-      try {
-        const keyParam = API_KEY ? `&key=${encodeURIComponent(API_KEY)}` : '';
-        const response = await axios.get(
-          `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5${keyParam}`
-        );
-        const items = response.data.items || [];
-        const titles = items.map((item: any) => item.volumeInfo.title);
-        setPredictions([...new Set(titles)] as string[]);
-        setShowPredictions(true);
-      } catch (error) {
-        console.error('Error fetching predictions:', error);
-      }
-    };
-
-    const timeoutId = setTimeout(fetchPredictions, 300);
-    return () => clearTimeout(timeoutId);
-  }, [query]);
-
-  const handleSearch = async (searchQuery: string) => {
-    setQuery(searchQuery);
+    suppressPredictionsRef.current = true;
+    setQuery(clean);
+    setSubmittedQuery(clean);
     setShowPredictions(false);
+    setPredictions([]);
+    setError('');
+    setHasSearched(true);
     setLoading(true);
+
     try {
-      const keyParam = API_KEY ? `&key=${encodeURIComponent(API_KEY)}` : '';
-      const response = await axios.get(
-        `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(searchQuery)}&maxResults=12${keyParam}`
-      );
-      const items = response.data.items || [];
-      const formattedBooks = items.map((item: any) => ({
-        id: item.id,
-        title: item.volumeInfo.title,
-        authors: item.volumeInfo.authors || ['Unknown Author'],
-        thumbnail: item.volumeInfo.imageLinks?.thumbnail || NO_COVER_IMAGE,
-        description: item.volumeInfo.description || 'No description available.',
-        previewLink: item.volumeInfo.previewLink || item.volumeInfo.infoLink,
-        averageRating: item.volumeInfo.averageRating
-      }));
-      setBooks(formattedBooks);
-    } catch (error) {
-      console.error('Error searching books:', error);
+      const result = await fetchBooks(clean, 12);
+      setBooks(result.books);
+      setSource(result.source);
+    } catch {
+      setBooks([]);
+      setError('Could not reach book search right now. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    if (initialQuery && initialQuery.trim().length >= 2) {
+      void handleSearch(initialQuery);
+    }
+  }, [initialQuery, handleSearch]);
+
+  useEffect(() => {
+    if (suppressPredictionsRef.current) {
+      suppressPredictionsRef.current = false;
+      return;
+    }
+    const clean = query.trim();
+    if (clean.length < 3) {
+      setPredictions([]);
+      setShowPredictions(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const result = await fetchBooks(clean, 5);
+        if (cancelled) return;
+        const titles = Array.from(new Set(result.books.map((b) => b.title))).slice(0, 5);
+        setPredictions(titles);
+        setShowPredictions(titles.length > 0);
+      } catch {
+        if (!cancelled) setPredictions([]);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [query]);
+
+  const handleClear = () => {
+    setQuery('');
+    setSubmittedQuery('');
+    setBooks([]);
+    setPredictions([]);
+    setShowPredictions(false);
+    setError('');
+    setHasSearched(false);
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-12 animate-fade-in">
-      {/* Header section */}
-      <div className="text-center mb-16">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 mb-6 tracking-tight">
-          Knowledge <span className="text-blue-600">Library</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12 animate-fade-in">
+      {/* Header */}
+      <div className="text-center mb-8 sm:mb-10">
+        <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3 tracking-tight">
+          Knowledge Library
         </h1>
-        <p className="text-lg text-slate-500 max-w-2xl mx-auto font-medium leading-relaxed">
-          Search and explore books of different authors to enhance your interview preparation.
+        <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto leading-relaxed">
+          Search books by title, author, or topic to strengthen your interview preparation.
         </p>
       </div>
 
-      {/* Search Bar Section */}
-      <div className="max-w-2xl mx-auto mb-16 relative" ref={searchRef}>
-        <div className="relative group">
-          <div className="absolute inset-0 bg-blue-500/10 rounded-[2rem] blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-          <div className="relative flex items-center bg-white border-2 border-slate-100 rounded-[2rem] p-2 shadow-xl focus-within:border-blue-500 transition-all">
-            <div className="pl-6 text-slate-400">
-              <Search className="w-6 h-6" />
-            </div>
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onFocus={() => query.length >= 3 && setShowPredictions(true)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch(query)}
-              placeholder="Search by title, author, or topic..."
-              className="w-full px-6 py-4 text-lg bg-transparent border-none focus:outline-none placeholder:text-slate-300 font-medium"
-            />
-            {query && (
-              <button
-                onClick={() => setQuery('')}
-                className="p-2 text-slate-400 hover:text-slate-600 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
-            <button
-              onClick={() => handleSearch(query)}
-              disabled={loading}
-              className="bg-slate-900 text-white px-8 py-4 rounded-[1.5rem] font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-lg disabled:opacity-50"
-            >
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Search"}
-            </button>
+      {/* Search Bar */}
+      <div className="max-w-2xl mx-auto mb-5 relative" ref={searchRef}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleSearch(query);
+          }}
+          className="flex items-center bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm focus-within:border-slate-900 transition-colors"
+        >
+          <div className="pl-3.5 text-slate-400">
+            <Search className="w-5 h-5" />
           </div>
-        </div>
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => predictions.length > 0 && setShowPredictions(true)}
+            placeholder="Search by title, author, or topic..."
+            className="w-full px-3.5 py-2.5 text-sm sm:text-base bg-transparent border-none focus:outline-none placeholder:text-slate-400 text-slate-900"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="p-2 text-slate-400 hover:text-slate-700 transition-colors"
+              aria-label="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={loading}
+            className="bg-slate-900 text-white px-5 sm:px-6 py-2.5 rounded-xl text-sm font-semibold hover:bg-slate-800 transition-colors disabled:opacity-50 shrink-0 inline-flex items-center gap-2"
+          >
+            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+            Search
+          </button>
+        </form>
 
-        {/* Predictions dropdown */}
+        {/* Autocomplete dropdown */}
         {showPredictions && predictions.length > 0 && (
-          <div className="absolute top-full left-0 right-0 mt-3 bg-white rounded-[2rem] border border-slate-100 shadow-2xl z-50 overflow-hidden py-4 animate-in fade-in slide-in-from-top-2 duration-200">
-            {predictions.map((title, index) => (
+          <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-lg z-50 overflow-hidden py-1.5">
+            {predictions.map((title) => (
               <button
-                key={index}
-                onClick={() => handleSearch(title)}
-                className="w-full px-8 py-4 text-left hover:bg-slate-50 flex items-center gap-4 transition-colors group"
+                key={title}
+                type="button"
+                onClick={() => void handleSearch(title)}
+                className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center gap-3 transition-colors"
               >
-                <Book className="w-4 h-4 text-slate-300 group-hover:text-blue-500 transition-colors" />
-                <span className="text-slate-700 font-medium truncate">{title}</span>
+                <BookOpen className="w-4 h-4 text-slate-400 shrink-0" />
+                <span className="text-sm text-slate-700 truncate">{title}</span>
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Results grid */}
-      {loading ? (
-        <div className="flex flex-col items-center justify-center py-20 animate-pulse">
-          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-            <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+      {/* Quick Topic Pills */}
+      <div className="flex flex-wrap justify-center gap-2 mb-10">
+        {QUICK_TOPICS.map((topic) => (
+          <button
+            key={topic}
+            type="button"
+            onClick={() => void handleSearch(topic)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+              submittedQuery.toLowerCase() === topic.toLowerCase()
+                ? 'bg-slate-900 border-slate-900 text-white'
+                : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400 hover:text-slate-900'
+            }`}
+          >
+            {topic}
+          </button>
+        ))}
+      </div>
+
+      {/* Error State */}
+      {error && (
+        <div className="max-w-xl mx-auto mb-8 px-4 py-3.5 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-sm text-red-700">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
           </div>
-          <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Fetching Books...</p>
+          {submittedQuery && (
+            <button
+              type="button"
+              onClick={() => void handleSearch(submittedQuery)}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-100/50 shrink-0"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Results Header */}
+      {hasSearched && !loading && books.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-slate-100">
+          <p className="text-sm text-slate-600">
+            Showing <strong className="text-slate-900">{books.length}</strong> results for{' '}
+            <strong className="text-slate-900">"{submittedQuery}"</strong>
+          </p>
+          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">
+            Source: {source === 'openlibrary' ? 'Open Library' : 'Google Books'}
+          </span>
+        </div>
+      )}
+
+      {/* Main Content */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-20">
+          <Loader2 className="w-8 h-8 text-slate-700 animate-spin mb-3" />
+          <p className="text-sm font-medium text-slate-500">Searching books...</p>
         </div>
       ) : books.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {books.map((book) => (
-            <div
-              key={book.id}
-              className="group flex flex-col bg-white rounded-[2rem] border border-slate-100 p-6 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500"
+            <article
+              key={`${book.source}-${book.id}`}
+              className="group flex flex-col bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-slate-300 hover:shadow-md transition-all"
             >
-              <div className="aspect-[2/3] w-full mb-6 rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 relative shadow-inner">
+              <div className="aspect-[2/3] w-full mb-4 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 relative">
                 <img
-                  src={book.thumbnail}
+                  src={book.thumbnail || NO_COVER_IMAGE}
                   alt={book.title}
+                  loading="lazy"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = NO_COVER_IMAGE;
                   }}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                  className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-6 gap-2">
-                  <button
-                    onClick={() => setSelectedBook({ id: book.id, title: book.title })}
-                    className="flex-1 py-3 bg-blue-600 text-white rounded-xl font-bold text-sm shadow-lg hover:bg-blue-700 transition-all active:scale-95"
-                  >
-                    Read Now
-                  </button>
-                  <a
-                    href={book.previewLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-12 py-3 bg-white/20 backdrop-blur-md rounded-xl text-white font-bold text-sm border border-white/30 hover:bg-white/30 transition-all text-center flex items-center justify-center"
-                    title="Open Externally"
-                  >
-                    <ArrowRight className="w-4 h-4" />
-                  </a>
-                </div>
               </div>
 
               <div className="flex-1 flex flex-col">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="flex items-center text-xs font-black text-amber-500">
-                    <Star className="w-3 h-3 fill-current" />
-                    <span className="ml-1 uppercase tracking-tighter">4.8 Rating</span>
+                <div className="flex items-center justify-between gap-2 mb-2 text-[11px]">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold">
+                    {book.source === 'openlibrary' ? 'Open Library' : 'Google Books'}
+                  </span>
+                  <div className="flex items-center gap-2 text-slate-500">
+                    {typeof book.averageRating === 'number' && book.averageRating > 0 && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
+                        <Star className="w-3 h-3 fill-current" />
+                        {book.averageRating.toFixed(1)}
+                      </span>
+                    )}
+                    {book.publishedYear && <span>{book.publishedYear}</span>}
                   </div>
-                  <div className="w-1 h-1 rounded-full bg-slate-300"></div>
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">New Arrival</span>
                 </div>
 
-                <h3 className="text-lg font-bold text-slate-900 leading-tight mb-2 group-hover:text-blue-600 transition-colors line-clamp-2">
+                <h3 className="text-sm font-bold text-slate-900 leading-snug mb-1.5 line-clamp-2">
                   {book.title}
                 </h3>
 
-                <div className="flex items-center gap-2 text-slate-500 text-sm font-medium mb-4">
-                  <User className="w-4 h-4" />
+                <div className="flex items-center gap-1.5 text-slate-500 text-xs mb-2.5">
+                  <User className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{book.authors.join(', ')}</span>
                 </div>
 
-                <p className="text-slate-400 text-xs leading-relaxed mb-6 line-clamp-2">
+                <p className="text-slate-500 text-xs leading-relaxed mb-4 line-clamp-3">
                   {book.description}
                 </p>
 
-                <div className="pt-6 mt-auto border-t border-slate-50 flex items-center justify-between">
-                  <span className="text-xs font-black text-slate-400 uppercase tracking-widest">Digital Edition</span>
-                  <a
-                    href={book.previewLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all"
-                  >
-                    <ArrowRight className="w-5 h-5" />
-                  </a>
+                <div className="mt-auto pt-3 border-t border-slate-100 flex items-center gap-2">
+                  {book.source === 'google' ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedBook({
+                          id: book.id,
+                          title: book.title,
+                          previewLink: book.previewLink || undefined,
+                        })
+                      }
+                      className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
+                    >
+                      Read Preview
+                    </button>
+                  ) : (
+                    <a
+                      href={book.previewLink || '#'}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors text-center inline-flex items-center justify-center gap-1.5"
+                    >
+                      View Book
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {book.previewLink && book.source === 'google' && (
+                    <a
+                      href={book.previewLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                      title="Open on Google Books"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
                 </div>
               </div>
-            </div>
+            </article>
           ))}
         </div>
-      ) : query === '' ? (
-        <div className="text-center py-20 bg-slate-50 rounded-[3rem] border-2 border-dashed border-slate-200">
-          <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm">
-            <Book className="w-10 h-10 text-slate-200" />
-          </div>
-          <h3 className="text-xl font-bold text-slate-400 mb-2">Explore the digital shelf</h3>
-          <p className="text-slate-400 text-sm max-w-xs mx-auto">Discover books about leadership, coding, design, and career growth.</p>
+      ) : hasSearched && !error ? (
+        <div className="text-center py-16 bg-white rounded-2xl border border-slate-200">
+          <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-3" />
+          <p className="text-sm font-semibold text-slate-700 mb-1">
+            No books found for "{submittedQuery}"
+          </p>
+          <p className="text-xs text-slate-500">
+            Try a shorter keyword, an author name, or one of the topic pills above.
+          </p>
         </div>
       ) : (
-        <div className="text-center py-20">
-          <p className="text-slate-500 font-medium">No books found for "{query}". Try a different search.</p>
+        <div className="text-center py-16 bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+          <div className="w-12 h-12 bg-white rounded-xl border border-slate-200 flex items-center justify-center mx-auto mb-3 shadow-sm">
+            <BookOpen className="w-6 h-6 text-slate-400" />
+          </div>
+          <h3 className="text-base font-bold text-slate-700 mb-1">Explore the shelf</h3>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
+            Search for coding, system design, product, analytics, or interview prep books—or tap a topic above.
+          </p>
         </div>
       )}
 
-      {/* Footer background element */}
-      <div className="mt-16 sm:mt-20 p-6 sm:p-12 bg-slate-900 rounded-3xl sm:rounded-[3rem] relative overflow-hidden group">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
-
-        <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div>
-            <h2 className="text-3xl font-bold text-white mb-2">Build your expert path</h2>
-            <p className="text-slate-400 font-medium">Continuous learning is the key to mastering your next interview.</p>
-          </div>
-          <button className="px-10 py-5 bg-white text-slate-900 rounded-2xl font-bold hover:bg-blue-50 transition-all shadow-xl active:scale-95 whitespace-nowrap">
-            Explore Free Resources
-          </button>
+      {/* Bottom CTA */}
+      <div className="mt-14 p-6 sm:p-10 bg-slate-900 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-5">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-white mb-1">Need a place to start?</h2>
+          <p className="text-sm text-slate-400">
+            Browse popular interview and career books curated for quick revision.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            void handleSearch('Software Engineering Interview');
+          }}
+          className="px-6 py-3 bg-white text-slate-900 rounded-xl text-sm font-semibold hover:bg-slate-100 transition-colors whitespace-nowrap"
+        >
+          Browse Popular Books
+        </button>
       </div>
 
       {/* Book Reader Modal */}
@@ -273,6 +473,7 @@ const Library: React.FC = () => {
         <BookReader
           bookId={selectedBook.id}
           title={selectedBook.title}
+          previewLink={selectedBook.previewLink}
           onClose={() => setSelectedBook(null)}
         />
       )}
