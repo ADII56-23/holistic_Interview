@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronRight, RotateCcw, ArrowLeft, Loader2, XCircle, Info, BookOpen } from 'lucide-react';
 import StudyGuide from './StudyGuide';
+import { apiUrl } from '../config/api';
 
 interface Question {
   id: number;
@@ -63,7 +64,7 @@ const Quiz: React.FC<QuizProps> = ({ onBack }) => {
     setSelectedTopics([]); // Reset topics when language changes
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/questions/subtopics?language=${encodeURIComponent(selectedLang)}`);
+      const response = await fetch(apiUrl(`/api/v1/questions/subtopics?language=${encodeURIComponent(selectedLang)}`));
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
@@ -102,7 +103,7 @@ const Quiz: React.FC<QuizProps> = ({ onBack }) => {
     const fullTopic = `${language}: ${topicsString}`;
 
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/questions/generate-quiz?topic=${encodeURIComponent(fullTopic)}&difficulty=${difficulty}`, {
+      const response = await fetch(apiUrl(`/api/v1/questions/generate-quiz?topic=${encodeURIComponent(fullTopic)}&difficulty=${difficulty}`), {
         method: 'POST'
       });
       const data = await response.json();

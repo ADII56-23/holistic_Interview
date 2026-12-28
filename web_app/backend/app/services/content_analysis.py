@@ -24,6 +24,9 @@ class ContentAnalyzer:
                 model=settings.OPENROUTER_MODEL,
                 openai_api_key=openrouter_key,
                 base_url="https://openrouter.ai/api/v1",
+                max_tokens=4096,
+                timeout=20,
+                max_retries=1,
             )
 
         openai_key = self._clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", ""))
@@ -31,6 +34,8 @@ class ContentAnalyzer:
             return ChatOpenAI(
                 model="gpt-4o-mini",
                 openai_api_key=openai_key,
+                timeout=20,
+                max_retries=1,
             )
 
         gemini_key = self._clean_key(settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", ""))
@@ -39,6 +44,8 @@ class ContentAnalyzer:
                 model="gemini-2.0-flash",
                 openai_api_key=gemini_key,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                timeout=20,
+                max_retries=1,
             )
 
         return None
@@ -138,7 +145,7 @@ class ContentAnalyzer:
             """)
 
             transcripts_text = "\n\n".join([f"Q: {t.get('question', '')}\nA: {t.get('answer', '')}" for t in transcripts])
-            metrics_text = json.dumps(metrics, indent=2) if metrics else "No direct metrics available. Infer from speech patterns."
+            metrics_text = json.dumps(metrics, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o)) if metrics else "No direct metrics available. Infer from speech patterns."
 
             chain = prompt | llm
             response = await chain.ainvoke({
@@ -156,14 +163,16 @@ class ContentAnalyzer:
         metrics: Dict[str, Any] = None,
         transcripts: List[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
-        """Builds structured feedback directly from extracted verbal/non-verbal metrics and transcripts."""
+        """Builds structured feedback directly from extracted verbal/non-verbal/confidence metrics and transcripts."""
         verbal = (metrics or {}).get("verbal", {})
         non_verbal = (metrics or {}).get("non_verbal", {})
+        conf = (metrics or {}).get("confidence_inference") or {}
 
         wpm = int(round(verbal.get("speech_rate_wpm", 132) or 132))
         filler_rate = round(float(verbal.get("filler_rate_pct", 3.5) or 0.0), 1)
         verbal_score = int(round(verbal.get("speech_score", 80) or 80))
         pace_score = max(40, min(100, int(100 - abs(wpm - 140) * 0.6)))
+        confidence_score = int(round(conf.get("overall_confidence_score", verbal_score) or verbal_score))
 
         eye = non_verbal.get("eye_contact", {})
         posture = non_verbal.get("posture", {})
@@ -181,18 +190,19 @@ class ContentAnalyzer:
             for kw in ("result", "achieved", "improved", "reduced", "increased", "built", "led")
         )
         star_score = 84 if has_result_words else 68
-        clarity_score = 86 if total_words >= 30 else 72
+        clarity_score = int(round(verbal.get("clarity_score", 86 if total_words >= 30 else 72)))
         relevance_score = 85 if total_words >= 15 else 70
         content_score = int(round((star_score + clarity_score + relevance_score) / 3))
         overall_score = int(round((verbal_score + non_verbal_score + content_score) / 3))
 
-        strengths = []
-        if verbal_score >= 75:
-            strengths.append(f"Steady speaking delivery ({wpm} WPM)")
-        if posture_score >= 75:
-            strengths.append(f"Composed posture ({posture_status})")
-        if has_result_words:
-            strengths.append("Included concrete actions and outcomes")
+        strengths = list(conf.get("positive_indicators") or [])
+        if not strengths:
+            if verbal_score >= 75:
+                strengths.append(f"Steady speaking delivery ({wpm} WPM)")
+            if posture_score >= 75:
+                strengths.append(f"Composed posture ({posture_status})")
+            if has_result_words:
+                strengths.append("Included concrete actions and outcomes")
         if not strengths:
             strengths = ["Clear articulation", "Professional composure", "Direct response structure"]
 
@@ -215,6 +225,13 @@ class ContentAnalyzer:
                 "current_score": eye_score,
                 "how_to_improve": "Look toward the camera lens while delivering key takeaways.",
             })
+        for tip in (conf.get("improvement_priorities") or [])[:2]:
+            if len(improvements) < 3:
+                improvements.append({
+                    "area": "Confidence Signal",
+                    "current_score": confidence_score,
+                    "how_to_improve": tip,
+                })
         if not improvements:
             improvements.append({
                 "area": "Conciseness",
@@ -231,7 +248,7 @@ class ContentAnalyzer:
                 "speech": {
                     "pace_score": pace_score,
                     "filler_rate": filler_rate,
-                    "confidence_score": verbal_score,
+                    "confidence_score": confidence_score,
                     "wpm": wpm,
                     "tone": "Professional",
                 },
@@ -248,8 +265,8 @@ class ContentAnalyzer:
             },
             "strengths": strengths[:3],
             "improvements": improvements,
-            "overall_summary": (
-                f"You achieved an overall score of {overall_score}% with a speaking pace of {wpm} WPM "
+            "overall_summary": conf.get("explanation") or (
+                f"You achieved an overall score of {overall_score}% (confidence {confidence_score}%) with a speaking pace of {wpm} WPM "
                 f"and {posture_status.lower()} posture. Strengthening measurable outcomes using the STAR "
                 "framework will make your answers even more persuasive."
             ),

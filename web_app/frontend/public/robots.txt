@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /profile
+Disallow: /signup
+Disallow: /interview
+Disallow: /api/
+
+Sitemap: https://firstinterview.ai/sitemap.xml

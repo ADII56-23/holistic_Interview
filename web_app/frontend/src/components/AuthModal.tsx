@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Eye, EyeOff, Github, Chrome, Gitlab } from 'lucide-react';
+import { apiUrl } from '../config/api';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -43,7 +44,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
         const formData = new URLSearchParams();
         formData.append('username', email.trim());
         formData.append('password', password);
-        const res = await fetch('http://localhost:8000/api/v1/users/login', {
+        const res = await fetch(apiUrl('/api/v1/users/login'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formData.toString()
@@ -60,7 +61,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
         }
         onContinue(email.trim());
       } else {
-        const res = await fetch('http://localhost:8000/api/v1/users/signup', {
+        const res = await fetch(apiUrl('/api/v1/users/signup'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: email.trim(), password })
@@ -71,7 +72,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
             const formData = new URLSearchParams();
             formData.append('username', email.trim());
             formData.append('password', password);
-            const loginRes = await fetch('http://localhost:8000/api/v1/users/login', {
+            const loginRes = await fetch(apiUrl('/api/v1/users/login'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
               body: formData.toString()
@@ -121,7 +122,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
 
         <div className="text-center mb-8">
           <h2 className="text-2xl font-bold text-slate-900 mb-2">
-            {isSignIn ? 'Sign in to your account' : 'Create your account'}
+            {isSignIn ? 'log in to your account' : 'Create your account'}
           </h2>
           <p className="text-slate-500 text-sm">Welcome! Please fill in the details to get started.</p>
         </div>
@@ -179,7 +180,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
           </div>
         </div>
 
-        <div className="flex items-start gap-3 mb-8">
+        {/* <div className="flex items-start gap-3 mb-8">
           <div className="relative flex items-center pt-0.5">
             <input
               type="checkbox"
@@ -190,7 +191,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
           <label htmlFor="terms" className="text-xs text-slate-500 leading-snug cursor-pointer select-none">
             I agree to the <a href="#" className="text-indigo-600 font-bold hover:underline">Terms of Service</a> and <a href="#" className="text-indigo-600 font-bold hover:underline">Privacy Policy</a>
           </label>
-        </div>
+        </div> */}
 
         {authError && (
           <p className="text-xs font-semibold text-red-600 mb-4 text-center">{authError}</p>
@@ -219,7 +220,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
             }}
             className="text-indigo-600 font-bold hover:underline"
           >
-            {isSignIn ? 'Sign up' : 'Sign in'}
+            {isSignIn ? 'Sign up' : 'log in'}
           </button>
         </p>
 

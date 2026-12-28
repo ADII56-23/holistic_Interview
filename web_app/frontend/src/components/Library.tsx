@@ -13,6 +13,12 @@ interface BookType {
   averageRating?: number;
 }
 
+const NO_COVER_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 192" fill="none"><rect width="128" height="192" rx="8" fill="#F1F5F9"/><rect x="20" y="32" width="88" height="128" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/><line x1="36" y1="64" x2="92" y2="64" stroke="#64748B" stroke-width="3" stroke-linecap="round"/><line x1="36" y1="80" x2="80" y2="80" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/><text x="64" y="132" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#64748B">No Cover</text></svg>'
+  );
+
 const Library: React.FC = () => {
   const [query, setQuery] = useState('');
   const [books, setBooks] = useState<BookType[]>([]);
@@ -73,7 +79,7 @@ const Library: React.FC = () => {
         id: item.id,
         title: item.volumeInfo.title,
         authors: item.volumeInfo.authors || ['Unknown Author'],
-        thumbnail: item.volumeInfo.imageLinks?.thumbnail || 'https://via.placeholder.com/128x192?text=No+Cover',
+        thumbnail: item.volumeInfo.imageLinks?.thumbnail || NO_COVER_IMAGE,
         description: item.volumeInfo.description || 'No description available.',
         previewLink: item.volumeInfo.previewLink || item.volumeInfo.infoLink,
         averageRating: item.volumeInfo.averageRating
@@ -169,6 +175,10 @@ const Library: React.FC = () => {
                 <img
                   src={book.thumbnail}
                   alt={book.title}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = NO_COVER_IMAGE;
+                  }}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-end p-6 gap-2">

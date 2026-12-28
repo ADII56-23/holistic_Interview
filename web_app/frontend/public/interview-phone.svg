@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <!-- Phone body -->
+  <rect x="108" y="24" width="104" height="192" rx="20" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+  <rect x="116" y="34" width="88" height="172" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <rect x="144" y="42" width="32" height="5" rx="2.5" fill="#CBD5E1"/>
+
+  <!-- Caller badge & voice rings -->
+  <circle cx="160" cy="86" r="28" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <circle cx="160" cy="86" r="19" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+  <path d="M153 81C153 79.8 153.9 79 155 79H156.6C157.4 79 158.1 79.5 158.3 80.3L159 83C159.2 83.7 158.9 84.4 158.3 84.8L157.1 85.6C158.1 87.5 159.5 88.9 161.4 89.9L162.2 88.7C162.6 88.1 163.3 87.8 164 88L166.7 88.7C167.5 88.9 168 89.6 168 90.4V92C168 93.1 167.1 94 166 94C158.8 94 153 88.2 153 81Z" fill="#475569"/>
+
+  <!-- Waveform inside screen -->
+  <rect x="134" y="132" width="4" height="12" rx="2" fill="#94A3B8"/>
+  <rect x="142" y="126" width="4" height="24" rx="2" fill="#475569"/>
+  <rect x="150" y="130" width="4" height="16" rx="2" fill="#64748B"/>
+  <rect x="158" y="122" width="4" height="32" rx="2" fill="#475569"/>
+  <rect x="166" y="128" width="4" height="20" rx="2" fill="#64748B"/>
+  <rect x="174" y="125" width="4" height="26" rx="2" fill="#475569"/>
+  <rect x="182" y="132" width="4" height="12" rx="2" fill="#94A3B8"/>
+
+  <!-- Bottom call pill -->
+  <rect x="142" y="172" width="36" height="16" rx="8" fill="#475569"/>
+  <line x1="152" y1="180" x2="168" y2="180" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Left floating transcript bubble -->
+  <rect x="26" y="74" width="70" height="44" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <line x1="38" y1="90" x2="84" y2="90" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+  <line x1="38" y1="102" x2="72" y2="102" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Right floating AI hint bubble -->
+  <rect x="224" y="124" width="72" height="50" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+  <circle cx="238" cy="140" r="4" fill="#475569"/>
+  <line x1="248" y1="140" x2="284" y2="140" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+  <line x1="234" y1="154" x2="282" y2="154" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+</svg>

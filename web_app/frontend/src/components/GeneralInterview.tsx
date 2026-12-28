@@ -1,6 +1,14 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Camera, Mic, Square, Clock, ArrowLeft, ChevronRight, AlertCircle, BarChart3, MessageSquare, Video, Brain } from 'lucide-react';
 import InterviewFeedback from './InterviewFeedback';
+import {
+  AudioStabilityTracker,
+  analyzeVideoFrameCV,
+  computeLiveConfidence,
+  createVideoAnalyzerState,
+} from '../utils/liveMetrics';
+import { SPEECH_LANGUAGE_OPTIONS, useLiveSpeech } from '../utils/useLiveSpeech';
+import { apiUrl } from '../config/api';
 
 
 interface GeneralInterviewProps {
@@ -31,7 +39,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
       const fetchQuestions = async () => {
         setQuestionsLoading(true);
         try {
-          const response = await fetch('http://localhost:8000/api/v1/questions/generate-from-jd', {
+          const response = await fetch(apiUrl('/api/v1/questions/generate-from-jd'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ jd_text: jd })
@@ -55,87 +63,64 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
     }
   }, [jd]);
 
-  // Metrics (Simulated like in the source codebase)
+  // Real-time interview metrics
   const [metrics, setMetrics] = useState({
-    posture: 85,
+    posture: 82,
     eyeContact: 78,
-    clarity: 82,
-    confidence: 88
+    clarity: 0,
+    confidence: 74
   });
 
   const [allScores, setAllScores] = useState<any[]>([]);
   const [allTranscripts, setAllTranscripts] = useState<{ question: string, answer: string }[]>([]);
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [speechLanguage, setSpeechLanguage] = useState('en-US');
 
 
   const videoRef = useRef<HTMLVideoElement>(null);
-  const recognitionRef = useRef<any>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const audioTrackerRef = useRef(new AudioStabilityTracker());
+  const videoStateRef = useRef(createVideoAnalyzerState());
+  const transcriptRef = useRef<string[]>([]);
+  const interimTextRef = useRef('');
   const [realVolume, setRealVolume] = useState(0);
   const [liveFeedback, setLiveFeedback] = useState<string | null>(null);
 
-  // Persistent state ref for record status to use in recognition callbacks
+  const realVolumeRef = useRef(0);
+  const transcriptWordsRef = useRef(0);
+  const recordingStartRef = useRef<number>(0);
+
+  const handleFinalSpeech = useCallback((text: string) => {
+    setTranscript((prev) => {
+      const next = [...prev, text];
+      transcriptRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleInterimSpeech = useCallback((text: string) => {
+    interimTextRef.current = text;
+    setInterimText(text);
+  }, []);
+
+  const { startSpeech, stopSpeech, sttHint } = useLiveSpeech({
+    languageId: speechLanguage,
+    onFinalText: handleFinalSpeech,
+    onInterimText: handleInterimSpeech,
+    getAudioLevel: () => realVolumeRef.current,
+  });
+
+  // Persistent state ref for record status
   const isRecordingRef = useRef(isRecording);
   useEffect(() => {
     isRecordingRef.current = isRecording;
   }, [isRecording]);
-
-  // Initialize Speech Recognition once
-  useEffect(() => {
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = 'en-US';
-
-      recognition.onresult = (event: any) => {
-        let interimTranscript = '';
-        let finalText = '';
-
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          if (event.results[i].isFinal) {
-            finalText += event.results[i][0].transcript;
-          } else {
-            interimTranscript += event.results[i][0].transcript;
-          }
-        }
-
-        if (finalText) {
-          setTranscript(prev => [...prev, finalText]);
-        }
-        setInterimText(interimTranscript);
-      };
-
-      recognition.onerror = (event: any) => {
-        // Ignore no-speech and aborted errors as they're expected during normal operation
-        if (event.error !== 'no-speech' && event.error !== 'aborted') {
-          console.error("Speech Recognition Error:", event.error);
-        }
-      };
-
-      recognition.onend = () => {
-        if (isRecordingRef.current && recognitionRef.current) {
-          try {
-            recognitionRef.current.start();
-          } catch (e) { }
-        }
-      };
-
-      recognitionRef.current = recognition;
-    }
-
-    return () => {
-      if (recognitionRef.current) {
-        try { recognitionRef.current.stop(); } catch (e) { }
-      }
-    }
-  }, []);
 
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -215,6 +200,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         }
       }
 
+      streamRef.current = mediaStream;
       setStream(mediaStream);
 
       // Setup Web Audio API for real-time visualization
@@ -223,8 +209,14 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         const audioCtx = new AudioContextClass();
         const source = audioCtx.createMediaStreamSource(mediaStream);
         const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
+        analyser.fftSize = 512;
+        analyser.smoothingTimeConstant = 0.3;
+
+        const silentGain = audioCtx.createGain();
+        silentGain.gain.value = 0;
         source.connect(analyser);
+        analyser.connect(silentGain);
+        silentGain.connect(audioCtx.destination);
 
         audioContextRef.current = audioCtx;
         analyserRef.current = analyser;
@@ -257,39 +249,97 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
     }
 
     return () => {
-      if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+      stopSpeech();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
       if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
         audioContextRef.current.close().catch(err => {
-          // Ignore errors when closing AudioContext
           if (err.name !== 'InvalidStateError') {
             console.error('AudioContext close error:', err);
           }
         });
       }
     };
-  }, [step]);
+  }, [step, stopSpeech]);
 
-  // Audio Analyzer Loop
+  // Real-time Audio + Video Metrics Loop
   useEffect(() => {
-    if (!isRecording || !analyserRef.current) return;
+    const words = `${transcript.join(' ')} ${interimText}`.trim().split(/\s+/).filter(Boolean).length;
+    transcriptWordsRef.current = words;
+  }, [transcript, interimText]);
+
+  useEffect(() => {
+    if (!isRecording) {
+      setRealVolume(0);
+      realVolumeRef.current = 0;
+      audioTrackerRef.current.reset();
+      return;
+    }
 
     let rafId: number;
-    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+    const bufferLen = analyserRef.current ? analyserRef.current.fftSize : 512;
+    const dataArray = new Uint8Array(bufferLen);
+    let lastAudioStats = audioTrackerRef.current.updateFromTimeDomain(dataArray, 0, 0);
 
     const updateVolume = () => {
       if (analyserRef.current) {
-        analyserRef.current.getByteFrequencyData(dataArray);
-        const average = dataArray.reduce((p, c) => p + c, 0) / dataArray.length;
-        // Map average volume to a 0-100 scale
-        setRealVolume(Math.min(100, Math.round(average * 2)));
+        analyserRef.current.getByteTimeDomainData(dataArray);
+        const elapsedSec = Math.max(1, (Date.now() - recordingStartRef.current) / 1000);
+        const liveWpm = (transcriptWordsRef.current / elapsedSec) * 60;
+        lastAudioStats = audioTrackerRef.current.updateFromTimeDomain(
+          dataArray,
+          liveWpm,
+          transcriptWordsRef.current
+        );
+        realVolumeRef.current = lastAudioStats.volume;
+        setRealVolume(lastAudioStats.volume);
       }
       rafId = requestAnimationFrame(updateVolume);
     };
 
     updateVolume();
-    return () => cancelAnimationFrame(rafId);
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = 120;
+    offscreen.height = 90;
+    const offCtx = offscreen.getContext('2d', { willReadFrequently: true });
+    videoStateRef.current = createVideoAnalyzerState();
+
+    const metricsInterval = window.setInterval(() => {
+      let posture = videoStateRef.current.smoothPosture;
+      let eyeContact = videoStateRef.current.smoothEye;
+
+      if (videoRef.current && videoRef.current.readyState >= 2 && offCtx) {
+        try {
+          const visual = analyzeVideoFrameCV(videoRef.current, offCtx, offscreen, videoStateRef.current);
+          posture = visual.posture;
+          eyeContact = visual.eyeContact;
+        } catch {
+          // keep latest smoothed visual estimate
+        }
+      }
+
+      const elapsedSec = Math.max(1, (Date.now() - recordingStartRef.current) / 1000);
+      const liveWpm = (transcriptWordsRef.current / elapsedSec) * 60;
+      const clarity = lastAudioStats.speechDetected ? lastAudioStats.voiceClarity : 0;
+      const confidence = computeLiveConfidence({
+        eyeContact,
+        posture,
+        voiceScore: clarity,
+        speechDetected: lastAudioStats.speechDetected,
+        wordCount: transcriptWordsRef.current,
+        liveWpm,
+      });
+
+      setMetrics({ posture, eyeContact, clarity, confidence });
+    }, 350);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearInterval(metricsInterval);
+    };
   }, [isRecording]);
 
   // Live Feedback Logic (Voice & Content)
@@ -328,33 +378,34 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
   }, [transcript, isRecording]);
 
   const startQuestion = () => {
+    if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+      audioContextRef.current.resume().catch(() => {});
+    }
+    recordingStartRef.current = Date.now();
+    isRecordingRef.current = true;
     setIsRecording(true);
     setTranscript([]);
+    transcriptRef.current = [];
     setInterimText('');
+    interimTextRef.current = '';
     setTimer(150);
-    // DO NOT reset chunksRef here anymore, we want to accumulate the entire session
 
-    if (recognitionRef.current) {
+    const activeStream = streamRef.current || stream;
+    if (activeStream) {
+      startSpeech(activeStream);
       try {
-        recognitionRef.current.start();
-      } catch (e) {
-        console.warn("Speech recognition already running or failed to start");
-      }
-    }
-
-    if (stream) {
-      try {
-        const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+        const recorder = new MediaRecorder(activeStream, { mimeType: 'video/webm' });
         recorder.ondataavailable = (e) => {
           if (e.data.size > 0) chunksRef.current.push(e.data);
         };
-        recorder.start(1000); // Capture in 1s chunks
+        recorder.start(1000);
         mediaRecorderRef.current = recorder;
       } catch (e) {
         console.error("Recorder start failed:", e);
       }
     }
 
+    if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = setInterval(() => {
       setTimer(prev => {
         if (prev <= 1) {
@@ -363,36 +414,39 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         }
         return prev - 1;
       });
-
-      // Drastically reduce jitter frequency and range to feel more "real"
-      setMetrics(prev => {
-        // Only update metrics visually every 3 seconds
-        if (timer % 3 !== 0) return prev;
-
-        return {
-          posture: Math.round(Math.max(75, Math.min(95, prev.posture + (Math.random() * 2 - 1)))),
-          eyeContact: Math.round(Math.max(70, Math.min(92, prev.eyeContact + (Math.random() * 4 - 2)))),
-          clarity: Math.round(Math.max(80, Math.min(98, prev.clarity + (Math.random() * 2 - 1)))),
-          confidence: Math.round(Math.max(85, Math.min(100, prev.confidence + (Math.random() * 2 - 1))))
-        };
-      });
     }, 1000) as unknown as number;
   };
 
   const stopQuestion = () => {
-    if (!isRecording) return;
+    if (!isRecordingRef.current) return;
+    isRecordingRef.current = false;
     setIsRecording(false);
-    if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch (e) { }
-    }
-    if (mediaRecorderRef.current) {
-      mediaRecorderRef.current.stop();
+    stopSpeech();
+
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
     }
     if (timerRef.current) clearInterval(timerRef.current);
 
     setAllScores(prev => [...prev, { ...metrics }]);
 
-    const fullAnswer = transcript.join(' ') + (interimText ? ' ' + interimText : '');
+    const flushed = interimTextRef.current.trim();
+    const combinedTranscript = flushed
+      ? [...transcriptRef.current, flushed]
+      : transcriptRef.current;
+
+    if (flushed) {
+      transcriptRef.current = combinedTranscript;
+      setTranscript(combinedTranscript);
+      interimTextRef.current = '';
+      setInterimText('');
+    }
+
+    const fullAnswer = combinedTranscript.join(' ').trim();
     const newTranscriptEntry = {
       question: questions[currentIdx].text,
       answer: fullAnswer || "(No verbal response captured)"
@@ -402,29 +456,28 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
   };
 
   const handleNext = async () => {
-    if (isRecording) {
+    if (isRecordingRef.current) {
       stopQuestion();
     }
 
     if (currentIdx < questions.length - 1) {
       setCurrentIdx(prev => prev + 1);
       setTranscript([]);
+      transcriptRef.current = [];
       setInterimText('');
+      interimTextRef.current = '';
       setTimer(150);
     } else {
       setStep('results');
       setIsAnalyzing(true);
       try {
-        // Create form data for video and transcript analysis
         const formData = new FormData();
         const videoBlob = new Blob(chunksRef.current, { type: 'video/webm' });
 
         formData.append('file', videoBlob, 'session_recording.webm');
         formData.append('role', role);
 
-        // Pass the accumulated transcripts for context
-        // We include the last one too since state update might be async
-        const fullAnswer = transcript.join(' ') + (interimText ? ' ' + interimText : '');
+        const fullAnswer = [...transcriptRef.current, interimTextRef.current].filter(Boolean).join(' ').trim();
         const finalTranscripts = [...allTranscripts];
         if (finalTranscripts.length < questions.length) {
           finalTranscripts.push({
@@ -433,9 +486,9 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
           });
         }
         formData.append('transcripts', JSON.stringify(finalTranscripts));
+        formData.append('live_metrics', JSON.stringify(metrics));
 
-        // Call the new deep analysis endpoint with the video
-        const response = await fetch('http://localhost:8000/api/v1/analysis/analyze-video', {
+        const response = await fetch(apiUrl('/api/v1/analysis/analyze-video'), {
           method: 'POST',
           body: formData
         });
@@ -446,9 +499,8 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         setAiAnalysis(data);
       } catch (error) {
         console.error("Deep Analysis failed, falling back to transcript-only:", error);
-        // Fallback to text-only analysis if video fails
         try {
-          const response = await fetch('http://localhost:8000/api/v1/questions/analyze-session', {
+          const response = await fetch(apiUrl('/api/v1/questions/analyze-session'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ role, transcripts: allTranscripts })
@@ -477,34 +529,34 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
           <div className="w-20 h-20 bg-orange-100 rounded-2xl flex items-center justify-center mx-auto mb-8">
             <Video className="w-10 h-10 text-orange-600" />
           </div>
-          <h1 className="text-4xl font-bold text-slate-900 mb-4">AI General Interview</h1>
-          <p className="text-slate-500 font-medium mb-10 max-w-xl mx-auto leading-relaxed">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-3">AI General Interview</h1>
+          <p className="text-sm text-slate-500 font-medium mb-8 max-w-xl mx-auto leading-relaxed">
             Welcome to your AI-powered interview simulation. We'll go through 5 standard behavioral and technical questions for a <span className="text-orange-600 font-bold">{role}</span> role.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12 text-left">
-            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-              <Mic className="w-6 h-6 text-blue-500 mb-3" />
-              <h3 className="font-bold text-slate-900 mb-1">Voice Analysis</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8 sm:mb-10 text-left">
+            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+              <Mic className="w-5 h-5 text-blue-500 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Voice Analysis</h3>
               <p className="text-xs text-slate-500 font-medium">Clarity and confidence tracking in real-time.</p>
             </div>
-            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-              <Camera className="w-6 h-6 text-purple-500 mb-3" />
-              <h3 className="font-bold text-slate-900 mb-1">Visual Cues</h3>
+            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+              <Camera className="w-5 h-5 text-purple-500 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Visual Cues</h3>
               <p className="text-xs text-slate-500 font-medium">Posture and eye contact feedback loops.</p>
             </div>
-            <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
-              <Clock className="w-6 h-6 text-green-500 mb-3" />
-              <h3 className="font-bold text-slate-900 mb-1">Timing</h3>
+            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
+              <Clock className="w-5 h-5 text-green-500 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Timing</h3>
               <p className="text-xs text-slate-500 font-medium">Industry-standard 2:30 min per response.</p>
             </div>
           </div>
 
-          <div className="flex flex-col items-center gap-4">
+          <div className="flex flex-col items-center gap-3">
             <button
               onClick={() => setStep('interview')}
               disabled={questionsLoading}
-              className="px-12 py-4 bg-orange-500 text-white rounded-2xl font-bold text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50"
+              className="px-9 py-3 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50"
             >
               {questionsLoading ? 'Customizing Questions...' : 'Start Session'}
             </button>
@@ -534,8 +586,8 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               <BarChart3 className="w-10 h-10 animate-pulse" />
             </div>
           </div>
-          <h2 className="text-4xl font-black text-slate-900 mb-4 tracking-tight">Generating Your Analysis...</h2>
-          <p className="text-xl text-slate-500 font-medium max-w-md">Our AI Career Coach is analyzing your speech, body language, and content structure.</p>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-3 tracking-tight">Generating Your Analysis...</h2>
+          <p className="text-sm sm:text-base text-slate-500 font-medium max-w-md">Our AI Career Coach is analyzing your speech, body language, and content structure.</p>
         </div>
       );
     }
@@ -599,21 +651,42 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               </div>
             </div>
 
-            <h2 className="text-2xl font-bold text-slate-900 mb-8 leading-tight">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 mb-6 leading-snug">
               {questions[currentIdx].text}
             </h2>
 
             <div className="flex-1 bg-slate-50 rounded-2xl p-6 overflow-y-auto border border-slate-100 relative group min-h-[200px]">
-              <div className="absolute top-4 right-4 flex items-center gap-2">
-                {isRecording && (
-                  <div className="flex items-center gap-1.5 px-2 py-1 bg-orange-100 rounded-md">
-                    <div className="w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping"></div>
-                    <span className="text-[8px] font-black text-orange-700 uppercase tracking-widest">AI Listening</span>
-                  </div>
-                )}
-                <div className="text-[10px] font-bold text-slate-300 uppercase tracking-widest group-hover:text-slate-400 transition-colors">
-                  Live Transcription
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  {isRecording && (
+                    <div className="flex items-center gap-1.5 px-2 py-1 bg-orange-100 rounded-md">
+                      <div className="w-1.5 h-1.5 bg-orange-500 rounded-full animate-ping"></div>
+                      <span className="text-[9px] font-black text-orange-700 uppercase tracking-wider">
+                        {sttHint || 'AI Listening'}
+                      </span>
+                    </div>
+                  )}
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                    Live Transcription
+                  </span>
                 </div>
+                <select
+                  aria-label="Transcription or live English translation language"
+                  value={speechLanguage}
+                  onChange={(e) => {
+                    const nextLang = e.target.value;
+                    setSpeechLanguage(nextLang);
+                  }}
+                  disabled={isRecording}
+                  className="text-[10px] font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:border-slate-400 disabled:opacity-60"
+                  title="Select spoken language or live translation to English"
+                >
+                  {SPEECH_LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {transcript.length === 0 && !interimText && (
@@ -637,19 +710,19 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               </div>
             </div>
 
-            <div className="mt-8">
+            <div className="mt-6">
               {!isRecording ? (
                 <button
                   onClick={startQuestion}
-                  className="w-full py-4 bg-orange-500 text-white rounded-2xl font-bold text-lg hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 flex items-center justify-center gap-3"
+                  className="w-full py-3.5 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 flex items-center justify-center gap-3"
                 >
-                  <div className="w-3 h-3 bg-white rounded-full animate-pulse"></div>
+                  <div className="w-2.5 h-2.5 bg-white rounded-full animate-pulse"></div>
                   Start Recording
                 </button>
               ) : (
                 <button
                   onClick={stopQuestion}
-                  className="w-full py-4 bg-red-600 text-white rounded-2xl font-bold text-lg hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 flex items-center justify-center gap-3"
+                  className="w-full py-3.5 bg-red-600 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 flex items-center justify-center gap-3"
                 >
                   <Square className="w-4 h-4 fill-current" />
                   Finish Response
@@ -719,8 +792,8 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
                 {[
                   { label: 'Posture', value: metrics.posture, color: 'bg-blue-500' },
                   { label: 'Eyes', value: metrics.eyeContact, color: 'bg-purple-500' },
-                  { label: 'Voice', value: Math.max(metrics.clarity, realVolume), color: 'bg-orange-500' },
-                  { label: 'Confidence', value: Math.round(metrics.confidence * 0.7 + realVolume * 0.3), color: 'bg-green-500' },
+                  { label: 'Voice', value: metrics.clarity, color: 'bg-orange-500' },
+                  { label: 'Confidence', value: metrics.confidence, color: 'bg-green-500' },
                 ].map((m) => (
                   <div key={m.label} className="bg-black/80 backdrop-blur-xl p-3 rounded-2xl border border-white/10 text-center translate-y-2 animate-slide-up">
                     <div className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">{m.label}</div>
