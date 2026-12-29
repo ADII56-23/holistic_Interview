@@ -702,11 +702,10 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
                 <button
                   type="button"
                   onClick={() => toggleBookmark(readerNote.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                    bookmarkedIds.includes(readerNote.id)
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-slate-200 text-slate-600 hover:border-blue-400'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${bookmarkedIds.includes(readerNote.id)
+                    ? 'border-blue-600 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 text-slate-600 hover:border-blue-400'
+                    }`}
                 >
                   <Bookmark className={`w-3.5 h-3.5 ${bookmarkedIds.includes(readerNote.id) ? 'fill-current' : ''}`} />
                   {bookmarkedIds.includes(readerNote.id) ? 'Saved' : 'Save'}
@@ -714,11 +713,10 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
                 <button
                   type="button"
                   onClick={() => toggleReadDone(readerNote.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                    readIds.includes(readerNote.id)
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                      : 'border-slate-200 text-slate-600 hover:border-emerald-400'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${readIds.includes(readerNote.id)
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 text-slate-600 hover:border-emerald-400'
+                    }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {readIds.includes(readerNote.id) ? 'Read' : 'Mark Read'}
@@ -740,22 +738,20 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
                 <button
                   type="button"
                   onClick={() => setReaderMode('text')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    readerMode === 'text'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${readerMode === 'text'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   Text Reader
                 </button>
                 <button
                   type="button"
                   onClick={() => setReaderMode('document')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    readerMode === 'document'
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${readerMode === 'document'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                    }`}
                 >
                   Document View
                 </button>
@@ -888,11 +884,10 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
           <button
             type="button"
             onClick={() => setOnlySaved((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-4 h-11 rounded-xl border text-xs font-semibold transition-colors shrink-0 ${
-              onlySaved
-                ? 'border-blue-600 bg-blue-50 text-blue-700'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-blue-400'
-            }`}
+            className={`inline-flex items-center gap-1.5 px-4 h-11 rounded-xl border text-xs font-semibold transition-colors shrink-0 ${onlySaved
+              ? 'border-blue-600 bg-blue-50 text-blue-700'
+              : 'border-slate-200 bg-white text-slate-600 hover:border-blue-400'
+              }`}
           >
             <Bookmark className={`w-3.5 h-3.5 ${onlySaved ? 'fill-current' : ''}`} />
             Saved ({bookmarkedIds.length})
@@ -991,9 +986,8 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
                         onClick={() => toggleBookmark(note.id)}
                         title={isSaved ? 'Remove bookmark' : 'Save note'}
                         aria-label={isSaved ? 'Remove bookmark' : 'Save note'}
-                        className={`p-1 rounded-md transition-colors ${
-                          isSaved ? 'text-blue-600' : 'text-slate-300 hover:text-slate-600'
-                        }`}
+                        className={`p-1 rounded-md transition-colors ${isSaved ? 'text-blue-600' : 'text-slate-300 hover:text-slate-600'
+                          }`}
                       >
                         <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
                       </button>
