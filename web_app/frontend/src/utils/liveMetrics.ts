@@ -292,13 +292,13 @@ export class AudioStabilityTracker {
       sumSq += norm * norm;
     }
     const rms = Math.sqrt(sumSq / dataArray.length);
-    const instantLevel = clamp(Math.round(rms * 420), 0, 100);
+    const instantLevel = clamp(Math.round(rms * 950), 0, 100);
 
     this.smoothVolume = Math.round(this.smoothVolume * 0.65 + instantLevel * 0.35);
     this.windowSamples.push(instantLevel);
     if (this.windowSamples.length > 90) this.windowSamples.shift();
 
-    const isSpeaking = instantLevel >= 5;
+    const isSpeaking = instantLevel >= 3;
     if (isSpeaking) {
       this.hasHeardSpeech = true;
       this.activeSpeechSamples.push(instantLevel);

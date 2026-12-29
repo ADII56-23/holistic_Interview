@@ -83,6 +83,9 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
             const loginData = await loginRes.json();
             localStorage.setItem('token', loginData.access_token);
             localStorage.setItem('user_email', email.trim());
+            if (loginData.user) {
+              localStorage.setItem('user_profile', JSON.stringify(loginData.user));
+            }
             onContinue(email.trim());
             return;
           }
@@ -112,7 +115,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
       ></div>
 
       {/* Modal Content */}
-      <div className="relative bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl animate-fade-in-up">
+      <div className="relative bg-white rounded-2xl border border-slate-200 w-full max-w-md p-7 shadow-lg animate-fade-in-up">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all"
@@ -122,7 +125,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
 
         <div className="text-center mb-8">
           <h2 className="text-2xl font-bold text-slate-900 mb-2">
-            {isSignIn ? 'log in to your account' : 'Create your account'}
+            {isSignIn ? 'Sign in to your account' : 'Create your account'}
           </h2>
           <p className="text-slate-500 text-sm">Welcome! Please fill in the details to get started.</p>
         </div>
@@ -220,7 +223,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
             }}
             className="text-indigo-600 font-bold hover:underline"
           >
-            {isSignIn ? 'Sign up' : 'log in'}
+            {isSignIn ? 'Sign up' : 'Log in'}
           </button>
         </p>
 

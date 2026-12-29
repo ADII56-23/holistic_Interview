@@ -49,7 +49,7 @@ async def health_check():
 
 
 # Include routers
-from app.api.routes import interviews, questions, users, voice, ide, resumes, analysis
+from app.api.routes import interviews, questions, users, voice, ide, resumes, analysis, books, notes
 
 app.include_router(interviews.router, prefix="/api/v1/interviews", tags=["interviews"])
 app.include_router(questions.router, prefix="/api/v1/questions", tags=["questions"])
@@ -58,3 +58,5 @@ app.include_router(voice.router, prefix="/api/v1/voice", tags=["voice"])
 app.include_router(ide.router, prefix="/api/v1/ide", tags=["ide"])
 app.include_router(resumes.router, prefix="/api/v1/resumes", tags=["resumes"])
 app.include_router(analysis.router, prefix="/api/v1/analysis", tags=["analysis"])
+app.include_router(books.router, prefix="/api/v1/books", tags=["books"])
+app.include_router(notes.router, prefix="/api/v1/notes", tags=["notes"])

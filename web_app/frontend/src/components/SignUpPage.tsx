@@ -127,24 +127,24 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
   };
 
   return (
-    <div className="min-h-[calc(100vh-80px)] bg-slate-50/50 py-12 px-6 animate-fade-in">
+    <div className="min-h-[calc(100vh-80px)] bg-slate-50/50 py-6 sm:py-12 px-4 sm:px-6 animate-fade-in">
       <div className="max-w-5xl mx-auto">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-900 font-semibold text-sm mb-8 transition-colors"
+          className="inline-flex items-center gap-2 text-slate-500 hover:text-slate-900 font-semibold text-sm mb-6 sm:mb-8 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Home
         </button>
 
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-2xl shadow-slate-900/5 overflow-hidden grid lg:grid-cols-12">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid lg:grid-cols-12">
           {/* Left Summary Panel */}
-          <div className="lg:col-span-4 bg-slate-900 text-white p-10 flex flex-col justify-between">
+          <div className="lg:col-span-4 bg-slate-900 text-white p-6 sm:p-10 flex flex-col justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-blue-300 text-xs font-semibold mb-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-blue-300 text-xs font-semibold mb-5 sm:mb-6">
                 Candidate Profile
               </div>
-              <h1 className="text-3xl font-bold leading-tight mb-4">
+              <h1 className="text-2xl sm:text-3xl font-bold leading-tight mb-4">
                 Create your FirstInterview account
               </h1>
               <p className="text-slate-300 text-sm leading-relaxed mb-8">
@@ -174,7 +174,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                 onClick={onSwitchToSignIn}
                 className="text-white font-bold hover:underline"
               >
-                log in
+                Log in
               </button>
             </div>
           </div>
@@ -407,7 +407,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                 onClick={onSwitchToSignIn}
                 className="text-sm font-semibold text-slate-600 hover:text-slate-900"
               >
-                Already registered?log in 
+                Already registered?Log in 
               </button>
             </div>
           </form>

@@ -3,25 +3,39 @@ import json
 import os
 import shutil
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel
 
 from app.core.config import settings
 from app.services.body_language import body_language_analyzer
 from app.services.confidence_inference import ConfidenceAnalyzer
 from app.services.content_analysis import content_analyzer
-from app.services.speech_analysis import speech_analyzer
+from app.services.speech_analysis import speech_analyzer, translate_text_to_english
 
 router = APIRouter()
 
 
+class TranslateTextRequest(BaseModel):
+    text: str
+    source_lang: Optional[str] = "auto"
+
+
+@router.post("/translate-text")
+def translate_spoken_text(req: TranslateTextRequest):
+    """Translates live browser-recognized speech to natural English."""
+    translated = translate_text_to_english(req.text, req.source_lang)
+    return {"text": translated}
+
+
 @router.post("/transcribe-chunk")
-async def transcribe_audio_chunk(
+def transcribe_audio_chunk(
     file: UploadFile = File(...),
     language: str = Form("auto"),
     task: str = Form("transcribe"),
 ):
     """
     Transcribes or translates (to English) a short live microphone chunk via Whisper.
+    Sync def runs in FastAPI's threadpool so CPU Whisper inference doesn't block the event loop.
     """
     file_id = str(uuid.uuid4())
     temp_dir = os.path.join(settings.UPLOAD_DIR, "temp")

@@ -330,17 +330,25 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
           // Continue anyway, getUserMedia might still work
         }
 
-        // Try to get media stream with fallback options
+        // Try to get media stream with fallback options (honor saved mic device if selected)
+        let savedMicId = '';
+        try {
+          savedMicId = localStorage.getItem('firstinterview_mic_device_id') || '';
+        } catch {
+          savedMicId = '';
+        }
         let stream;
         try {
           // First attempt: with ideal constraints
           stream = await navigator.mediaDevices.getUserMedia({
             video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-            audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true // Important for boosting low volume
-            }
+            audio: savedMicId
+              ? { deviceId: { exact: savedMicId } }
+              : {
+                  echoCancellation: true,
+                  noiseSuppression: true,
+                  autoGainControl: true // Important for boosting low volume
+                }
           });
         } catch (firstErr: any) {
           console.warn('First attempt failed, trying with basic constraints:', firstErr);
@@ -723,20 +731,20 @@ const HireVueInterview: React.FC<HireVueInterviewProps> = ({ onBack, role }) => 
       <div className="min-h-[90vh] lg:h-[90vh] flex flex-col gap-4 sm:gap-6 p-3 sm:p-6 relative">
         {/* Feedback Overlay */}
         {currentFeedback && (
-          <div className="absolute inset-0 z-50 bg-slate-900/90 backdrop-blur-md rounded-[2.5rem] flex items-center justify-center p-8 animate-fade-in">
-            <div className="bg-white max-w-2xl w-full rounded-3xl p-8 shadow-2xl overflow-y-auto max-h-full">
+          <div className="absolute inset-0 z-50 bg-slate-900/90 backdrop-blur-md rounded-2xl sm:rounded-[2.5rem] flex items-center justify-center p-4 sm:p-8 animate-fade-in">
+            <div className="bg-white max-w-2xl w-full rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl overflow-y-auto max-h-full">
               <div className="flex items-center gap-3 mb-6">
-                <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-                  <Brain className="w-8 h-8" />
+                <div className="p-2.5 sm:p-3 bg-blue-50 text-blue-600 rounded-xl shrink-0">
+                  <Brain className="w-6 h-6 sm:w-8 sm:h-8" />
                 </div>
                 <div>
-                  <h3 className="text-2xl font-black text-slate-900">AI Feedback</h3>
-                  <p className="text-slate-500 font-medium">Analysis of your answer</p>
+                  <h3 className="text-xl sm:text-2xl font-black text-slate-900">AI Feedback</h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium">Analysis of your answer</p>
                 </div>
               </div>
 
-              <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-5 sm:space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <div className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Clarity</div>
                     <div className="text-2xl font-black text-slate-900">{currentFeedback.clarity_score}/100</div>

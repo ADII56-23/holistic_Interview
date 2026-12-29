@@ -1,7 +1,10 @@
+import io
 import os
 import re
 import shutil
 import subprocess
+import time
+import wave
 from typing import Any, Dict, Optional
 
 import imageio_ffmpeg
@@ -41,8 +44,70 @@ def count_words(text: str) -> int:
     return len(text.split())
 
 
+def _clean_api_key(val: Optional[str]) -> str:
+    v = (val or "").strip()
+    if not v or v.startswith("your_") or v == "PLACEHOLDER_KEY":
+        return ""
+    return v
+
+
+def translate_text_to_english(text: str, source_lang: Optional[str] = None) -> str:
+    """Translates non-English spoken text to natural English using configured LLM keys."""
+    clean = (text or "").strip()
+    if not clean:
+        return ""
+    # Skip external translation when explicitly English and purely ASCII
+    if source_lang and source_lang.split("-")[0].lower() == "en" and all(ord(c) < 128 for c in clean):
+        return clean
+
+    try:
+        from openai import OpenAI
+        from app.core.config import settings
+
+        openrouter_key = _clean_api_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", ""))
+        openai_key = _clean_api_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", ""))
+        gemini_key = _clean_api_key(settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", ""))
+
+        if openrouter_key:
+            client = OpenAI(api_key=openrouter_key, base_url="https://openrouter.ai/api/v1")
+            model = settings.OPENROUTER_MODEL
+        elif openai_key:
+            client = OpenAI(api_key=openai_key)
+            model = "gpt-4o-mini"
+        elif gemini_key:
+            client = OpenAI(api_key=gemini_key, base_url="https://generativelanguage.googleapis.com/v1beta/openai/")
+            model = "gemini-2.0-flash"
+        else:
+            return clean
+
+        lang_hint = f" from {source_lang}" if source_lang and source_lang not in ("auto", "all") else ""
+        resp = client.chat.completions.create(
+            model=model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Translate the user's spoken interview transcript into natural, accurate English. "
+                        "If it is already English, clean up only obvious transcription artifacts without altering meaning. "
+                        "Return ONLY the translated English text."
+                    ),
+                },
+                {"role": "user", "content": f"Translate{lang_hint} to English:\n{clean}"},
+            ],
+            max_tokens=300,
+            temperature=0.1,
+            timeout=10,
+        )
+        translated = (resp.choices[0].message.content or "").strip()
+        return translated or clean
+    except Exception as e:
+        print(f"Live translation warning: {e}")
+        return clean
+
+
 class SpeechAnalyzer:
     def __init__(self, model_name: str = "base"):
+        self._openai_disabled_until: float = 0.0
         try:
             self.asr_model = whisper.load_model(model_name)
         except Exception as e:
@@ -73,54 +138,189 @@ class SpeechAnalyzer:
         except Exception as e:
             raise RuntimeError(f"Audio extraction error: {e}")
 
+    def _decode_pcm16_pipe(self, media_path: str) -> np.ndarray:
+        """Decodes media directly into a 16kHz mono float32 numpy array via single FFmpeg pipe."""
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        command = [
+            ffmpeg_exe, "-y",
+            "-i", media_path,
+            "-vn",
+            "-acodec", "pcm_s16le",
+            "-ar", "16000",
+            "-ac", "1",
+            "-f", "s16le",
+            "pipe:1",
+        ]
+        proc = subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if not proc.stdout:
+            return np.zeros(0, dtype=np.float32)
+        return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+
+    def _pcm_float_to_wav_bytes(self, audio: np.ndarray) -> io.BytesIO:
+        """Packs 16kHz float32 numpy samples into an in-memory WAV buffer."""
+        pcm16 = np.clip(audio * 32767.0, -32768, 32767).astype(np.int16)
+        buf = io.BytesIO()
+        buf.name = "chunk.wav"
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(pcm16.tobytes())
+        buf.seek(0)
+        return buf
+
+    def _transcribe_with_openai(self, audio: np.ndarray, lang_code: str) -> Optional[str]:
+        """Uses OpenAI whisper-1 when configured; trips circuit breaker on quota/auth errors."""
+        if time.time() < self._openai_disabled_until:
+            return None
+
+        try:
+            from openai import OpenAI
+            from app.core.config import settings
+
+            openai_key = _clean_api_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", ""))
+            if not openai_key:
+                return None
+
+            wav_buf = self._pcm_float_to_wav_bytes(audio)
+            client = OpenAI(api_key=openai_key, timeout=4.0)
+            resp = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=wav_buf,
+                language=lang_code,
+                temperature=0.0,
+            )
+            return (getattr(resp, "text", None) or "").strip()
+        except Exception as e:
+            err_str = str(e)
+            if any(k in err_str for k in ("insufficient_quota", "credit_balance_exhausted", "invalid_api_key", "401")):
+                self._openai_disabled_until = time.time() + 3600.0
+                print("⚠️ OpenAI Whisper credits exhausted / unauthorized — switched directly to local Whisper (skipping OpenAI retries).")
+            else:
+                self._openai_disabled_until = time.time() + 60.0
+                print(f"OpenAI Whisper temporary fallback to local model: {e}")
+            return None
+
+    def _prepare_speech_audio(self, y: np.ndarray) -> np.ndarray:
+        """Trims dead leading/trailing silence and normalizes quiet Bluetooth headset levels."""
+        if len(y) == 0:
+            return y
+        # Trim silence with small padding so Whisper doesn't waste CPU or hallucinate on silent edges
+        try:
+            trimmed, idx = librosa.effects.trim(y, top_db=26, frame_length=512, hop_length=160)
+            if len(trimmed) >= 3200:
+                pad = 1600  # 100ms
+                start = max(0, int(idx[0]) - pad)
+                end = min(len(y), int(idx[1]) + pad)
+                y = y[start:end]
+        except Exception:
+            pass
+
+        peak = float(np.max(np.abs(y))) if len(y) > 0 else 0.0
+        if 0.015 < peak < 0.35:
+            gain = min(8.0, 0.45 / peak)
+            y = np.clip(y * gain, -1.0, 1.0).astype(np.float32)
+        return y
+
     def transcribe_audio_chunk(
         self,
         media_path: str,
-        language: Optional[str] = None,
+        language: Optional[str] = "en",
         task: str = "transcribe",
     ) -> Dict[str, Any]:
-        """Transcribes or translates a short recorded audio/video clip with silence gating."""
-        base, _ = os.path.splitext(media_path)
-        audio_path = f"{base}_chunk.wav"
-        try:
-            self.extract_audio(media_path, audio_path)
+        """Accurate audio-to-text chunk transcription (defaults to English) with silence gating."""
+        y = self._decode_pcm16_pipe(media_path)
+        duration = len(y) / 16000.0 if len(y) > 0 else 0.0
+        rms = float(np.sqrt(np.mean(np.square(y)))) if len(y) > 0 else 0.0
+        peak95 = float(np.percentile(np.abs(y), 95)) if len(y) > 0 else 0.0
 
-            y, sr = librosa.load(audio_path, sr=16000, mono=True)
-            duration = len(y) / float(sr) if sr else 0.0
-            rms = float(np.sqrt(np.mean(np.square(y)))) if len(y) > 0 else 0.0
+        # Strict energy gate: skip silence / steady room hum so Whisper never hallucinates on silence
+        if duration < 0.25 or (rms < 0.005 and peak95 < 0.015):
+            return {"text": "", "language": language or "en", "rms": round(rms, 4)}
 
-            # Skip near-silent chunks to prevent Whisper silence hallucinations
-            if duration < 0.25 or rms < 0.008:
-                return {"text": "", "language": language or "en", "rms": round(rms, 4)}
+        y = self._prepare_speech_audio(y)
 
-            if not self.asr_model:
-                return {"text": "", "language": language or "en", "rms": round(rms, 4)}
+        want_translate = task == "translate"
+        lang_code = language.split("-")[0].lower() if language and language not in ("auto", "all") else "en"
+        hallucinations = {
+            ".", "..", "...", "you", "you.", "thank you", "thank you.",
+            "thanks for watching", "thanks for watching.", "bye", "bye.",
+            "mbc", "okay", "okay.", "the", "um", "uh", "subtitles by",
+        }
 
-            whisper_task = "translate" if task == "translate" else "transcribe"
-            kwargs: Dict[str, Any] = {
-                "task": whisper_task,
-                "fp16": False,
-                "no_speech_threshold": 0.6,
-                "condition_on_previous_text": False,
-            }
-            if language and language not in ("auto", "all"):
-                kwargs["language"] = language.split("-")[0].lower()
-
-            result = self.asr_model.transcribe(audio_path, **kwargs)
-            text = (result.get("text") or "").strip()
-
-            # Filter common Whisper noise hallucinations on short clips
-            if text.lower() in {".", "you", "thank you.", "thanks for watching.", "bye.", "mbc"} and rms < 0.02:
-                text = ""
-
+        # 1. Try OpenAI whisper-1 when funded & active
+        cloud_text = None if want_translate else self._transcribe_with_openai(y, lang_code)
+        if cloud_text is not None:
+            cleaned_cloud = re.sub(r"\[[^\]]*\]|\([^)]*\)|♪", "", cloud_text).strip()
+            if cleaned_cloud.lower().strip(" .!?,") in {h.strip(".") for h in hallucinations} and rms < 0.025:
+                cleaned_cloud = ""
             return {
-                "text": text,
-                "language": result.get("language") or (language or "en"),
+                "text": cleaned_cloud,
+                "language": lang_code,
                 "rms": round(rms, 4),
             }
-        finally:
-            if os.path.exists(audio_path):
-                os.remove(audio_path)
+
+        if not self.asr_model:
+            return {"text": "", "language": language or "en", "rms": round(rms, 4)}
+
+        # 2. Fast local Whisper fallback (greedy beam_size=1 cuts CPU latency ~2x vs beam_size=2)
+        transcribe_kwargs: Dict[str, Any] = {
+            "task": "transcribe",
+            "language": lang_code,
+            "fp16": False,
+            "temperature": 0.0,
+            "beam_size": 1,
+            "best_of": 1,
+            "no_speech_threshold": 0.5,
+            "logprob_threshold": -1.0,
+            "condition_on_previous_text": False,
+            "initial_prompt": "Technical job interview answer in clear English.",
+        }
+
+        result = self.asr_model.transcribe(y, **transcribe_kwargs)
+        detected_lang = result.get("language") or lang_code
+
+        # Filter Whisper segments by speech probability, confidence, and repetition
+        segments = result.get("segments") or []
+        kept_parts = []
+        for seg in segments:
+            no_speech_prob = float(seg.get("no_speech_prob", 0.0) or 0.0)
+            avg_logprob = float(seg.get("avg_logprob", 0.0) or 0.0)
+            comp_ratio = float(seg.get("compression_ratio", 1.0) or 1.0)
+            seg_text = (seg.get("text") or "").strip()
+            if not seg_text:
+                continue
+            if no_speech_prob >= 0.55 or avg_logprob <= -1.0 or comp_ratio >= 2.4:
+                continue
+            kept_parts.append(seg_text)
+
+        text = " ".join(kept_parts).strip() if segments else (result.get("text") or "").strip()
+        # Remove Whisper stage directions like [Music], (Silence), *sighs*
+        text = re.sub(r"\[[^\]]*\]|\([^)]*\)|♪", "", text).strip()
+
+        if text.lower().strip(" .!?,") in {h.strip(".") for h in hallucinations} and rms < 0.025:
+            text = ""
+
+        if want_translate and text:
+            needs_translation = detected_lang != "en" or any(ord(c) >= 128 for c in text)
+            if needs_translation:
+                translated = translate_text_to_english(text, detected_lang)
+                if translated == text and (any(ord(c) >= 128 for c in text) or detected_lang != "en"):
+                    try:
+                        tr_kwargs = {**transcribe_kwargs, "task": "translate"}
+                        tr_res = self.asr_model.transcribe(y, **tr_kwargs)
+                        tr_text = (tr_res.get("text") or "").strip()
+                        if tr_text and not (tr_text.lower() in {".", "...", "you", "thank you.", "thanks for watching."} and rms < 0.01):
+                            translated = tr_text
+                    except Exception:
+                        pass
+                text = translated
+
+        return {
+            "text": text,
+            "language": detected_lang,
+            "rms": round(rms, 4),
+        }
 
     def run_full_analysis(self, video_path: str, fallback_transcript: Optional[str] = None) -> Dict[str, Any]:
         """Runs audio extraction, Whisper ASR, and VerbalAnalyzer signal processing."""
