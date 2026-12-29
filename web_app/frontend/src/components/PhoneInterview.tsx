@@ -15,11 +15,13 @@ import {
   RotateCcw,
   ArrowLeft,
   Loader2,
-  MessageSquare,
 } from 'lucide-react';
-import InterviewFeedback from './InterviewFeedback';
+import PhoneInterviewReport, {
+  type CandidateRecording,
+  type PhoneInterviewAnalysis,
+} from './PhoneInterviewReport';
 import { AudioStabilityTracker } from '../utils/liveMetrics';
-import { SPEECH_LANGUAGE_OPTIONS, useLiveSpeech } from '../utils/useLiveSpeech';
+import { useLiveSpeech } from '../utils/useLiveSpeech';
 
 interface PhoneInterviewProps {
   onBack?: () => void;
@@ -41,9 +43,20 @@ function countFillers(text: string): number {
   return matches ? matches.length : 0;
 }
 
+const AI_INTERVIEWER_NAME = 'Alex Rivera';
+
 function getInitialGreeting(role: string, name: string): string {
   const firstName = name.trim().split(/\s+/)[0] || 'there';
-  return `Hi ${firstName}, thanks for joining this phone screen for the ${role} role. To get started, could you tell me a bit about yourself and your recent experience?`;
+  return `Hi ${firstName}, I'm ${AI_INTERVIEWER_NAME}, your interviewer for the ${role} role today. To get started, could you tell me a bit about yourself and your recent experience?`;
+}
+
+function pickRecorderMimeType(): string {
+  if (typeof MediaRecorder === 'undefined') return '';
+  if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) return 'audio/webm;codecs=opus';
+  if (MediaRecorder.isTypeSupported('audio/webm')) return 'audio/webm';
+  if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) return 'audio/ogg;codecs=opus';
+  if (MediaRecorder.isTypeSupported('audio/mp4')) return 'audio/mp4';
+  return '';
 }
 
 const PhoneInterview: React.FC<PhoneInterviewProps> = ({
@@ -62,7 +75,15 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   const [name, setName] = useState(defaultName);
   const [email, setEmail] = useState(defaultEmail);
   const [customJD, setCustomJD] = useState(jd);
-  const [speechLanguage, setSpeechLanguage] = useState('en-US');
+  const [audioDevices, setAudioDevices] = useState<{ deviceId: string; label: string }[]>([]);
+  const [selectedMicId, setSelectedMicId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('firstinterview_mic_device_id') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [isTestingMic, setIsTestingMic] = useState(false);
 
   const [isMuted, setIsMuted] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -80,7 +101,8 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   const [voiceStability, setVoiceStability] = useState(0);
   const [liveWpm, setLiveWpm] = useState(0);
   const [fillerCount, setFillerCount] = useState(0);
-  const [analysisResult, setAnalysisResult] = useState<any>(null);
+  const [analysisResult, setAnalysisResult] = useState<PhoneInterviewAnalysis | null>(null);
+  const [recordings, setRecordings] = useState<CandidateRecording[]>([]);
 
   const retellClientRef = useRef<RetellWebClient | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -90,7 +112,16 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   const rafRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
   const ttsSafetyTimerRef = useRef<number | null>(null);
-  const transcriptEndRef = useRef<HTMLDivElement>(null);
+  const ttsPollRef = useRef<number | null>(null);
+  const speakGenRef = useRef(0);
+
+  const turnRecorderRef = useRef<MediaRecorder | null>(null);
+  const turnClonedTrackRef = useRef<MediaStreamTrack | null>(null);
+  const turnAudioChunksRef = useRef<Blob[]>([]);
+  const turnAudioStartRef = useRef<number>(0);
+  const turnMimeTypeRef = useRef<string>('audio/webm');
+  const candidateRecordingsRef = useRef<CandidateRecording[]>([]);
+  const lastUiMetricTickRef = useRef<number>(0);
 
   const realVolumeRef = useRef(0);
   const totalWordsRef = useRef(0);
@@ -105,13 +136,6 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   const messagesRef = useRef<CallMessage[]>([]);
 
   useEffect(() => {
-    voiceEnabledRef.current = voiceEnabled;
-    if (!voiceEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-  }, [voiceEnabled]);
-
-  useEffect(() => {
     isMutedRef.current = isMuted;
     if (streamRef.current) {
       streamRef.current.getAudioTracks().forEach((track) => {
@@ -122,11 +146,31 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
 
   useEffect(() => {
     messagesRef.current = messages;
-    transcriptEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, interimText]);
+  }, [messages]);
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    const refreshDevices = async () => {
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devs
+          .filter((d) => d.kind === 'audioinput')
+          .map((d, idx) => ({
+            deviceId: d.deviceId,
+            label: d.label || `Microphone ${idx + 1}`,
+          }));
+        setAudioDevices(inputs);
+      } catch {
+        // ignore enumerate failure before permission
+      }
+    };
+    void refreshDevices();
+    navigator.mediaDevices.addEventListener?.('devicechange', refreshDevices);
+    return () => navigator.mediaDevices.removeEventListener?.('devicechange', refreshDevices);
+  }, []);
 
   const handleFinalSpeech = useCallback((text: string) => {
-    if (isMutedRef.current || activeTurnRef.current === 'agent') return;
+    if (isMutedRef.current) return;
     setCurrentAnswerChunks((prev) => {
       const next = [...prev, text];
       currentChunksRef.current = next;
@@ -145,18 +189,150 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   }, []);
 
   const { startSpeech, stopSpeech, sttHint } = useLiveSpeech({
-    languageId: speechLanguage,
+    languageId: 'en-US',
     onFinalText: handleFinalSpeech,
     onInterimText: handleInterimSpeech,
     getAudioLevel: () => realVolumeRef.current,
   });
 
+  const revokeRecordingUrls = useCallback((list: CandidateRecording[]) => {
+    list.forEach((rec) => {
+      if (rec.audioUrl) {
+        try {
+          URL.revokeObjectURL(rec.audioUrl);
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }, []);
+
+  const startTurnRecording = useCallback((stream: MediaStream | null) => {
+    if (!stream || typeof MediaRecorder === 'undefined') return;
+    if (turnRecorderRef.current && turnRecorderRef.current.state === 'recording') return;
+
+    const audioTracks = stream.getAudioTracks().filter((t) => t.readyState === 'live');
+    if (audioTracks.length === 0) return;
+
+    try {
+      // Clone the mic track so recording never competes with live STT MediaRecorders on the same track
+      const clonedTrack = audioTracks[0].clone();
+      turnClonedTrackRef.current = clonedTrack;
+      const mimeType = pickRecorderMimeType();
+      const audioOnly = new MediaStream([clonedTrack]);
+      const recorder = mimeType
+        ? new MediaRecorder(audioOnly, { mimeType })
+        : new MediaRecorder(audioOnly);
+
+      turnAudioChunksRef.current = [];
+      turnAudioStartRef.current = Date.now();
+      turnMimeTypeRef.current = mimeType || recorder.mimeType || 'audio/webm';
+      turnRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          turnAudioChunksRef.current.push(ev.data);
+        }
+      };
+      recorder.start(500);
+    } catch (err) {
+      console.warn('Turn audio recording unavailable:', err);
+    }
+  }, []);
+
+  const stopTurnRecording = useCallback((): Promise<{
+    audioUrl: string;
+    durationSec: number;
+    mimeType: string;
+  } | null> => {
+    return new Promise((resolve) => {
+      const rec = turnRecorderRef.current;
+      const releaseClonedTrack = () => {
+        if (turnClonedTrackRef.current) {
+          try {
+            turnClonedTrackRef.current.stop();
+          } catch {
+            // ignore
+          }
+          turnClonedTrackRef.current = null;
+        }
+      };
+
+      if (!rec || rec.state === 'inactive') {
+        turnRecorderRef.current = null;
+        releaseClonedTrack();
+        resolve(null);
+        return;
+      }
+
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        turnRecorderRef.current = null;
+        releaseClonedTrack();
+        const chunks = turnAudioChunksRef.current;
+        turnAudioChunksRef.current = [];
+        if (chunks.length === 0) {
+          resolve(null);
+          return;
+        }
+        const mimeType = turnMimeTypeRef.current || 'audio/webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size < 250) {
+          resolve(null);
+          return;
+        }
+        const audioUrl = URL.createObjectURL(blob);
+        const durationSec = Math.max(
+          1,
+          Math.round((Date.now() - (turnAudioStartRef.current || Date.now())) / 1000)
+        );
+        resolve({ audioUrl, durationSec, mimeType });
+      };
+
+      const safety = window.setTimeout(finish, 500);
+      rec.onstop = () => {
+        window.clearTimeout(safety);
+        finish();
+      };
+
+      try {
+        rec.stop();
+      } catch {
+        window.clearTimeout(safety);
+        finish();
+      }
+    });
+  }, []);
+
   const stopAudioPipeline = useCallback(() => {
     callActiveRef.current = false;
     activeTurnRef.current = '';
+    speakGenRef.current += 1;
     if (ttsSafetyTimerRef.current !== null) {
       window.clearTimeout(ttsSafetyTimerRef.current);
       ttsSafetyTimerRef.current = null;
+    }
+    if (ttsPollRef.current !== null) {
+      window.clearInterval(ttsPollRef.current);
+      ttsPollRef.current = null;
+    }
+    if (turnRecorderRef.current && turnRecorderRef.current.state !== 'inactive') {
+      try {
+        turnRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    turnRecorderRef.current = null;
+    if (turnClonedTrackRef.current) {
+      try {
+        turnClonedTrackRef.current.stop();
+      } catch {
+        // ignore
+      }
+      turnClonedTrackRef.current = null;
     }
     stopSpeech();
     if (rafRef.current !== null) {
@@ -190,6 +366,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     return () => {
       stopTimer();
       stopAudioPipeline();
+      revokeRecordingUrls(candidateRecordingsRef.current);
       if (retellClientRef.current) {
         try {
           retellClientRef.current.stopCall();
@@ -199,7 +376,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         }
       }
     };
-  }, [stopAudioPipeline, stopTimer]);
+  }, [stopAudioPipeline, stopTimer, revokeRecordingUrls]);
 
   const startTimer = () => {
     stopTimer();
@@ -211,6 +388,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
 
   const beginUserListening = useCallback(() => {
     if (!callActiveRef.current) return;
+    speakGenRef.current += 1;
     activeTurnRef.current = 'user';
     setActiveTurn('user');
     turnStartRef.current = Date.now();
@@ -218,13 +396,28 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       window.clearTimeout(ttsSafetyTimerRef.current);
       ttsSafetyTimerRef.current = null;
     }
+    if (ttsPollRef.current !== null) {
+      window.clearInterval(ttsPollRef.current);
+      ttsPollRef.current = null;
+    }
     if (streamRef.current && !isMutedRef.current) {
       if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
         audioCtxRef.current.resume().catch(() => {});
       }
       startSpeech(streamRef.current);
+      startTurnRecording(streamRef.current);
     }
-  }, [startSpeech]);
+  }, [startSpeech, startTurnRecording]);
+
+  useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled;
+    if (!voiceEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      if (callActiveRef.current && activeTurnRef.current === 'agent') {
+        beginUserListening();
+      }
+    }
+  }, [voiceEnabled, beginUserListening]);
 
   const speakText = useCallback(
     (text: string, onDone?: () => void) => {
@@ -233,9 +426,16 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       activeTurnRef.current = 'agent';
       setActiveTurn('agent');
 
+      speakGenRef.current += 1;
+      const myGen = speakGenRef.current;
+
       if (ttsSafetyTimerRef.current !== null) {
         window.clearTimeout(ttsSafetyTimerRef.current);
         ttsSafetyTimerRef.current = null;
+      }
+      if (ttsPollRef.current !== null) {
+        window.clearInterval(ttsPollRef.current);
+        ttsPollRef.current = null;
       }
 
       if (!voiceEnabledRef.current || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -246,17 +446,22 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
 
       let finished = false;
       const finish = () => {
-        if (finished) return;
+        if (finished || speakGenRef.current !== myGen || !callActiveRef.current) return;
         finished = true;
         if (ttsSafetyTimerRef.current !== null) {
           window.clearTimeout(ttsSafetyTimerRef.current);
           ttsSafetyTimerRef.current = null;
         }
+        if (ttsPollRef.current !== null) {
+          window.clearInterval(ttsPollRef.current);
+          ttsPollRef.current = null;
+        }
         // Small gap so speaker echo settles before reopening mic recognition
         window.setTimeout(() => {
+          if (speakGenRef.current !== myGen || !callActiveRef.current) return;
           beginUserListening();
           onDone?.();
-        }, 250);
+        }, 220);
       };
 
       try {
@@ -271,8 +476,24 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         utterance.onerror = finish;
         window.speechSynthesis.speak(utterance);
 
-        // Chrome bug safeguard: ensure mic always reopens even if utterance.onend fails to fire
-        const maxWaitMs = Math.min(22000, Math.max(4500, text.length * 85));
+        // Poll Chrome/Windows speechSynthesis state so mic opens ~250ms after TTS ends even if onend never fires
+        const startedAt = Date.now();
+        let sawSpeaking = false;
+        ttsPollRef.current = window.setInterval(() => {
+          if (finished || speakGenRef.current !== myGen || !callActiveRef.current) return;
+          const synth = window.speechSynthesis;
+          if (synth.speaking || synth.pending) {
+            sawSpeaking = true;
+            return;
+          }
+          const elapsed = Date.now() - startedAt;
+          if ((sawSpeaking && elapsed > 350) || elapsed > 1200) {
+            finish();
+          }
+        }, 250);
+
+        // Fallback max ceiling
+        const maxWaitMs = Math.min(20000, Math.max(4500, text.length * 80));
         ttsSafetyTimerRef.current = window.setTimeout(finish, maxWaitMs);
       } catch {
         finish();
@@ -281,27 +502,60 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     [beginUserListening, stopSpeech]
   );
 
-  const initMicAndAudio = async (): Promise<MediaStream | null> => {
+  const initMicAndAudio = async (overrideDeviceId?: string): Promise<MediaStream | null> => {
     setMicError(null);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setMicError('Microphone access is not supported in this browser. You can still type your answers below.');
       return null;
     }
 
+    // Release any prior mic preview or previous stream cleanly first
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+      audioCtxRef.current.close().catch(() => {});
+    }
+    audioCtxRef.current = null;
+    analyserRef.current = null;
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+
+    const targetId = overrideDeviceId !== undefined ? overrideDeviceId : selectedMicId;
+
     try {
       let stream: MediaStream;
       try {
+        // Prefer plain raw OS audio constraints so Windows Realtek/Bluetooth drivers aren't muted by browser DSPs
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: false,
-            autoGainControl: true,
-          },
+          audio: targetId ? { deviceId: { exact: targetId } } : true,
         });
       } catch {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       }
       streamRef.current = stream;
+
+      const track = stream.getAudioTracks()[0];
+      if (!track || track.readyState !== 'live') {
+        setMicError('Microphone track is not active. Check your Windows sound settings.');
+      }
+
+      // Refresh labeled microphone list once permission is granted
+      navigator.mediaDevices
+        .enumerateDevices?.()
+        .then((devs) => {
+          const inputs = devs
+            .filter((d) => d.kind === 'audioinput')
+            .map((d, idx) => ({
+              deviceId: d.deviceId,
+              label: d.label || `Microphone ${idx + 1}`,
+            }));
+          if (inputs.length > 0) setAudioDevices(inputs);
+        })
+        .catch(() => {});
 
       const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
       const audioCtx = new AudioCtx();
@@ -334,18 +588,25 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         const estWpm = wordsSoFar > 0 ? Math.round((wordsSoFar / activeSeconds) * 60) : 0;
 
         const stats = audioTrackerRef.current.updateFromTimeDomain(dataArray, estWpm, wordsSoFar);
+        const now = performance.now();
         if (!isMutedRef.current) {
           realVolumeRef.current = stats.volume;
-          setRealVolume(stats.volume);
-          if (activeTurnRef.current === 'user') {
-            setVoiceStability(stats.voiceStability);
-            if (wordsSoFar >= 3) {
-              setLiveWpm(Math.min(260, estWpm));
+          if (now - lastUiMetricTickRef.current >= 95) {
+            lastUiMetricTickRef.current = now;
+            setRealVolume(stats.volume);
+            if (activeTurnRef.current === 'user') {
+              setVoiceStability(stats.voiceStability);
+              if (wordsSoFar >= 3) {
+                setLiveWpm(Math.min(260, estWpm));
+              }
             }
           }
         } else {
           realVolumeRef.current = 0;
-          setRealVolume(0);
+          if (now - lastUiMetricTickRef.current >= 95) {
+            lastUiMetricTickRef.current = now;
+            setRealVolume(0);
+          }
         }
         rafRef.current = requestAnimationFrame(tick);
       };
@@ -364,67 +625,162 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const buildFallbackFeedback = (qaPairs: { question: string; answer: string }[]) => {
-    const totalWords = qaPairs.reduce((acc, p) => acc + p.answer.split(/\s+/).filter(Boolean).length, 0);
-    const fillers = qaPairs.reduce((acc, p) => acc + countFillers(p.answer), 0);
-    const fillerRate = totalWords > 0 ? Math.round((fillers / totalWords) * 1000) / 10 : 0;
-    const wpm = liveWpm || (timer > 0 && totalWords > 0 ? Math.round((totalWords / timer) * 60) : 0);
-    const paceScore = wpm > 0 ? Math.max(50, Math.min(96, Math.round(98 - Math.abs(wpm - 135) * 0.45))) : 60;
-    const stability = voiceStability || (totalWords > 0 ? 74 : 50);
-    const contentScore = totalWords > 40 ? 82 : totalWords > 15 ? 72 : 58;
-    const verbalScore = Math.round(paceScore * 0.45 + stability * 0.35 + Math.max(40, 100 - fillerRate * 6) * 0.20);
-    const overall = Math.round(verbalScore * 0.55 + contentScore * 0.45);
+  const buildLocalPhoneReport = (
+    qaPairs: { question: string; answer: string }[],
+    callSeconds: number
+  ): PhoneInterviewAnalysis => {
+    const validPairs = qaPairs.filter((p) => {
+      const clean = p.answer.trim();
+      return clean.length > 0 && clean.toLowerCase() !== '(audio response recorded)';
+    });
+    const allAnswers = validPairs.map((p) => p.answer.trim()).join(' ');
+    const totalWords = allAnswers ? allAnswers.split(/\s+/).filter(Boolean).length : 0;
+
+    if (totalWords === 0) {
+      return {
+        overall_score: 0,
+        fluency_score: 0,
+        grammar_score: 0,
+        content_score: 0,
+        confidence_score: 0,
+        detailed_summary: `No spoken or typed answer was captured during this ${formatTime(callSeconds)} call for ${role} (0 words recorded). All evaluation scores are 0%. Check your microphone with Test Mic on the setup page and speak clearly after the interviewer finishes speaking.`,
+        fluency: {
+          score: 0,
+          level: 'No Speech Captured',
+          wpm: 0,
+          filler_rate: 0,
+          filler_count: 0,
+          voice_stability: 0,
+          explanation: 'No spoken words were detected during the call, so fluency and pacing cannot be scored.',
+          highlights: ['Speaking speed: 0 WPM', 'Words captured: 0', 'Voice stability: 0%'],
+        },
+        grammar: {
+          score: 0,
+          summary: 'No spoken text was captured to evaluate grammar.',
+          mistakes: [],
+        },
+        strengths: [],
+        improvements: [
+          {
+            area: 'Voice & Response Capture',
+            current_score: 0,
+            how_to_improve: 'Use Test Mic before starting the call to confirm audio input is live, then speak your answers before ending the call.',
+          },
+        ],
+      };
+    }
+
+    const fillers = validPairs.reduce((acc, p) => acc + countFillers(p.answer), 0);
+    const fillerRate = Math.round((fillers / Math.max(1, totalWords)) * 1000) / 10;
+    const wpm = liveWpm || Math.round((totalWords / Math.max(1, callSeconds)) * 60);
+    const paceScore =
+      wpm <= 0 ? 0 : wpm >= 115 && wpm <= 155 ? 92 : Math.max(25, Math.min(90, Math.round(92 - Math.abs(wpm - 135) * 0.45)));
+    const stability = Math.max(0, Math.min(100, voiceStability));
+    const lengthFactor = Math.min(1, totalWords / 12);
+    const rawFluency = Math.round(paceScore * 0.45 + stability * 0.35 + Math.max(25, 100 - fillerRate * 7) * 0.2);
+    const fluencyScore = Math.max(5, Math.min(96, Math.round(rawFluency * lengthFactor)));
+
+    const localMistakes: { original: string; corrected: string; reason: string }[] = [];
+    const ruleChecks: Array<{ re: RegExp; fix: (m: string) => string; reason: string }> = [
+      { re: /\bi\s+(am|was|have|had|worked|built|think)\b/g, fix: (s) => s.replace(/\bi\b/g, 'I'), reason: 'Capitalize the pronoun "I".' },
+      { re: /\b(?:didn't|did)\s+(went|knew|saw|made)\b/gi, fix: (s) => s.replace(/\bwent\b/gi, 'go').replace(/\bknew\b/gi, 'know').replace(/\bsaw\b/gi, 'see').replace(/\bmade\b/gi, 'make'), reason: 'Use the base verb form after "did" or "didn\'t".' },
+      { re: /\brevert back\b/gi, fix: (s) => s.replace(/\brevert back\b/gi, 'follow up'), reason: '"Revert" already means return/reply; prefer "follow up" or "reply".' },
+      { re: /\bdiscuss about\b/gi, fix: (s) => s.replace(/\bdiscuss about\b/gi, 'discuss'), reason: '"Discuss" does not take "about".' },
+      { re: /\b(\w+)\s+\1\b/gi, fix: (s) => s.replace(/\b(\w+)\s+\1\b/gi, '$1'), reason: 'Repeated word detected.' },
+    ];
+    for (const pair of validPairs) {
+      const sentences = pair.answer.split(/(?<=[.!?])\s+|\n+/);
+      for (const rawS of sentences) {
+        const s = rawS.trim();
+        if (s.length < 4) continue;
+        for (const r of ruleChecks) {
+          if (r.re.test(s)) {
+            r.re.lastIndex = 0;
+            localMistakes.push({ original: s, corrected: r.fix(s), reason: r.reason });
+            if (localMistakes.length >= 5) break;
+          }
+        }
+        if (localMistakes.length >= 5) break;
+      }
+      if (localMistakes.length >= 5) break;
+    }
+
+    const grammarScore = Math.max(20, Math.min(96, Math.round((94 - localMistakes.length * 8) * Math.min(1, totalWords / 8))));
+    const avgWords = totalWords / Math.max(1, validPairs.length);
+    const hasImpact = /\b(built|improved|reduced|increased|led|designed|solved|launched|percent|%)\b/i.test(allAnswers);
+    const contentScore = Math.min(95, Math.max(5, Math.round(Math.min(65, avgWords * 1.4) + (hasImpact ? 15 : 0) + Math.min(12, validPairs.length * 3))));
+    const confidenceScore = Math.max(5, Math.min(95, Math.round((stability * 0.6 + fluencyScore * 0.4) * lengthFactor)));
+    const overallScore = Math.round(fluencyScore * 0.3 + grammarScore * 0.25 + contentScore * 0.3 + confidenceScore * 0.15);
+
+    const level =
+      fluencyScore >= 85
+        ? 'Fluent & Natural'
+        : fluencyScore >= 70
+          ? 'Clear & Conversational'
+          : fluencyScore >= 45
+            ? 'Developing Flow'
+            : 'Too Brief to Rate Highly';
+
+    const strengths: string[] = [];
+    if (fluencyScore >= 70) strengths.push(`Steady speaking speed (${wpm} WPM)`);
+    if (fillerRate < 3 && totalWords >= 12) strengths.push('Minimal filler word usage');
+    if (localMistakes.length === 0 && totalWords >= 12) strengths.push('Clean sentence grammar');
+    if (hasImpact) strengths.push('Included concrete actions and outcomes');
 
     return {
-      overall_score: overall,
-      verbal_score: verbalScore,
-      non_verbal_score: stability,
+      overall_score: overallScore,
+      fluency_score: fluencyScore,
+      grammar_score: grammarScore,
       content_score: contentScore,
-      breakdown: {
-        speech: {
-          pace_score: paceScore,
-          filler_rate: fillerRate,
-          confidence_score: stability,
-          wpm,
-          tone: wpm >= 110 && wpm <= 160 ? 'Balanced & Conversational' : wpm > 160 ? 'Slightly Fast' : 'Measured',
-        },
-        body_language: {
-          eye_contact: { score: stability, percentage: stability },
-          posture: { score: stability, status: 'Audio-Only Call' },
-          facial_expressions: { status: 'N/A (Audio Mode)' },
-        },
-        content: {
-          relevance_score: contentScore,
-          star_score: Math.max(55, contentScore - 5),
-          clarity_score: verbalScore,
-        },
+      confidence_score: confidenceScore,
+      detailed_summary: `You completed a ${formatTime(callSeconds)} phone screen for ${role}, answering ${validPairs.length} question${validPairs.length === 1 ? '' : 's'} (${totalWords} words) for an overall score of ${overallScore}%. Fluency rated ${fluencyScore}% (${level}), Grammar rated ${grammarScore}% with ${localMistakes.length} spotted issue${localMistakes.length === 1 ? '' : 's'}, and Content rated ${contentScore}%.`,
+      fluency: {
+        score: fluencyScore,
+        level,
+        wpm,
+        filler_rate: fillerRate,
+        filler_count: fillers,
+        voice_stability: stability,
+        explanation: `You spoke at ${wpm > 0 ? `${wpm} WPM` : 'a measured pace'} with ${fillers} filler word${fillers === 1 ? '' : 's'} (${fillerRate}%) and ${stability}% vocal stability across your responses.`,
+        highlights: [
+          wpm > 0 ? `Speaking speed: ${wpm} WPM` : 'Short spoken turns',
+          `Filler words: ${fillers} (${fillerRate}%)`,
+          `Vocal steadiness: ${stability}%`,
+        ],
       },
-      strengths: [
-        `Completed ${qaPairs.length} spoken interview turn${qaPairs.length === 1 ? '' : 's'} for ${role}.`,
-        wpm >= 110 && wpm <= 160
-          ? `Strong conversational speaking pace (${wpm} WPM).`
-          : 'Clear effort maintaining engagement throughout the audio call.',
-        fillerRate < 3
-          ? 'Minimal filler word usage kept answers crisp.'
-          : 'Consistent voice projection captured across your responses.',
-      ],
+      grammar: {
+        score: grammarScore,
+        summary:
+          localMistakes.length > 0
+            ? `Spotted ${localMistakes.length} grammar or phrasing improvement${localMistakes.length === 1 ? '' : 's'}.`
+            : 'No major grammar errors detected in your spoken responses.',
+        mistakes: localMistakes,
+      },
+      strengths,
       improvements: [
+        totalWords < 20
+          ? {
+              area: 'Response Completeness',
+              current_score: contentScore,
+              how_to_improve: `Only ${totalWords} word(s) were captured — provide full 2–4 sentence answers.`,
+            }
+          : {
+              area: 'Speaking Fluency & Flow',
+              current_score: fluencyScore,
+              how_to_improve: 'Aim for 120–150 WPM and replace filler words with brief silent pauses.',
+            },
         {
-          area: 'Speaking Pace & Clarity',
-          current_score: paceScore,
-          how_to_improve: 'Aim for 120–150 WPM and pause briefly before key takeaways.',
-        },
-        {
-          area: 'Answer Structure',
+          area: 'Answer Impact (STAR)',
           current_score: contentScore,
-          how_to_improve: 'Use Situation, Task, Action, Result (STAR) with measurable outcomes.',
+          how_to_improve: 'Close every story with specific numbers, outcomes, and lessons learned.',
         },
       ],
-      overall_summary: `You spoke ${totalWords} words over ${formatTime(timer)} with ${fillers} filler word${fillers === 1 ? '' : 's'}. Keep practicing concise, impact-focused answers tailored for ${role}.`,
     };
   };
 
   const finalizeCallAndAnalyze = async (finalMessages: CallMessage[]) => {
+    const capturedDuration = timer;
+    const finalAudioClip = await stopTurnRecording();
     stopTimer();
     stopAudioPipeline();
     setIsCalling(false);
@@ -439,11 +795,28 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       retellClientRef.current = null;
     }
 
-    // Flush any unsent spoken turn into the log
+    // Flush any genuinely spoken/typed turn into the log & recordings (never fabricate a QA answer out of silent audio)
     const pendingText = [...currentChunksRef.current, interimRef.current, typedDraft].join(' ').trim();
+    const lastAgentQ =
+      [...finalMessages].reverse().find((m) => m.role === 'agent')?.content ||
+      'Phone Interview Question';
+
     const completeMessages: CallMessage[] = pendingText
       ? [...finalMessages, { role: 'user', content: pendingText }]
       : finalMessages;
+
+    if (pendingText || finalAudioClip) {
+      const nextTurnNum = candidateRecordingsRef.current.length + 1;
+      candidateRecordingsRef.current = [
+        ...candidateRecordingsRef.current,
+        {
+          turnNumber: nextTurnNum,
+          question: lastAgentQ,
+          answer: pendingText || '(No words detected in this audio clip)',
+          ...(finalAudioClip || {}),
+        },
+      ];
+    }
 
     const qaPairs: { question: string; answer: string }[] = [];
     for (let i = 0; i < completeMessages.length; i++) {
@@ -455,43 +828,39 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       }
     }
 
+    setRecordings([...candidateRecordingsRef.current]);
+    const localReport = buildLocalPhoneReport(qaPairs, capturedDuration);
+
     if (qaPairs.length === 0) {
-      setAnalysisResult(buildFallbackFeedback([{ question: 'Intro', answer: '' }]));
+      setAnalysisResult(localReport);
       setStep('results');
       return;
     }
 
     setStep('analyzing');
-    const localMetrics = buildFallbackFeedback(qaPairs);
 
     try {
-      const res = await fetch(apiUrl('/api/v1/questions/analyze-session'), {
+      const res = await fetch(apiUrl('/api/v1/voice/analyze-phone-call'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role, transcripts: qaPairs }),
+        body: JSON.stringify({
+          role,
+          candidate_name: name.trim() || undefined,
+          duration_seconds: capturedDuration,
+          wpm: liveWpm || localReport.fluency.wpm,
+          filler_count: fillerCount,
+          voice_stability: voiceStability || localReport.fluency.voice_stability,
+          transcripts: qaPairs,
+        }),
       });
       if (res.ok) {
-        const aiData = await res.json();
-        setAnalysisResult({
-          ...localMetrics,
-          ...aiData,
-          breakdown: {
-            ...localMetrics.breakdown,
-            ...(aiData.breakdown || {}),
-            speech: {
-              ...localMetrics.breakdown.speech,
-              ...(aiData.breakdown?.speech || {}),
-              wpm: localMetrics.breakdown.speech.wpm || aiData.breakdown?.speech?.wpm || 0,
-              filler_rate: localMetrics.breakdown.speech.filler_rate,
-              confidence_score: localMetrics.breakdown.speech.confidence_score,
-            },
-          },
-        });
+        const aiReport: PhoneInterviewAnalysis = await res.json();
+        setAnalysisResult(aiReport);
       } else {
-        setAnalysisResult(localMetrics);
+        setAnalysisResult(localReport);
       }
     } catch {
-      setAnalysisResult(localMetrics);
+      setAnalysisResult(localReport);
     } finally {
       setStep('results');
     }
@@ -503,6 +872,10 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       return;
     }
 
+    revokeRecordingUrls(candidateRecordingsRef.current);
+    candidateRecordingsRef.current = [];
+    setRecordings([]);
+    setIsTestingMic(false);
     setLoading(true);
     setMessages([]);
     messagesRef.current = [];
@@ -516,6 +889,9 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     setVoiceStability(0);
     totalWordsRef.current = 0;
     userSpeakingSecondsRef.current = 0;
+
+    // Unlock microphone & AudioContext synchronously from the Start Call click gesture
+    const micStreamPromise = initMicAndAudio();
 
     try {
       const response = await axios.post(apiUrl('/api/v1/voice/register-call'), {
@@ -531,6 +907,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       const accessToken = response.data?.registerCallResponse?.access_token;
 
       if (serverMode === 'retell' && accessToken && accessToken !== 'demo_access_token') {
+        stopAudioPipeline();
         const client = new RetellWebClient();
         retellClientRef.current = client;
         setMode('retell');
@@ -578,7 +955,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         setMessages(initialLog);
         messagesRef.current = initialLog;
 
-        await initMicAndAudio();
+        await micStreamPromise;
         speakText(greeting);
       }
     } catch (error) {
@@ -594,7 +971,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
       setMessages(initialLog);
       messagesRef.current = initialLog;
 
-      await initMicAndAudio();
+      await micStreamPromise;
       speakText(greeting);
     } finally {
       setLoading(false);
@@ -614,6 +991,21 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     }
     stopSpeech();
     activeTurnRef.current = 'agent';
+
+    const recordedClip = await stopTurnRecording();
+    const currentQuestion =
+      [...messagesRef.current].reverse().find((m) => m.role === 'agent')?.content ||
+      'Phone Interview Question';
+    candidateRecordingsRef.current = [
+      ...candidateRecordingsRef.current,
+      {
+        turnNumber: candidateRecordingsRef.current.length + 1,
+        question: currentQuestion,
+        answer: combinedAnswer,
+        ...(recordedClip || {}),
+      },
+    ];
+    setRecordings([...candidateRecordingsRef.current]);
 
     const turnSeconds = turnStartRef.current ? (Date.now() - turnStartRef.current) / 1000 : 1;
     userSpeakingSecondsRef.current += Math.max(1, turnSeconds);
@@ -689,6 +1081,9 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   };
 
   const resetCall = () => {
+    revokeRecordingUrls(candidateRecordingsRef.current);
+    candidateRecordingsRef.current = [];
+    setRecordings([]);
     setStep('setup');
     setAnalysisResult(null);
     setTimer(0);
@@ -706,14 +1101,14 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
 
   if (step === 'analyzing') {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-24 text-center animate-fade-in">
-        <div className="bg-white rounded-3xl p-10 border border-slate-100 shadow-xl">
-          <Loader2 className="w-10 h-10 text-orange-500 animate-spin mx-auto mb-5" />
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mb-2">
-            Analyzing Your Phone Interview
+      <div className="max-w-xl mx-auto px-5 py-24 text-center animate-fade-in">
+        <div className="border border-slate-200 rounded-2xl bg-white p-10">
+          <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-5" />
+          <h2 className="text-xl font-bold text-slate-900 mb-2">
+            Preparing Your Call Report
           </h2>
           <p className="text-sm text-slate-500">
-            Reviewing your answers, speaking pace, filler words, and vocal stability...
+            Reviewing your answers, speaking pace, grammar, and audio recordings...
           </p>
         </div>
       </div>
@@ -722,66 +1117,58 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
 
   if (step === 'results' && analysisResult) {
     return (
-      <div className="pb-12">
-        <InterviewFeedback
-          result={analysisResult}
-          onClose={onBack || resetCall}
-        />
-        <div className="flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={resetCall}
-            className="px-6 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-full font-semibold text-sm hover:bg-slate-50 transition-all"
-          >
-            Start Another Call
-          </button>
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="px-6 py-2.5 bg-slate-900 text-white rounded-full font-semibold text-sm hover:bg-slate-800 transition-all"
-            >
-              Back to Hub
-            </button>
-          )}
-        </div>
-      </div>
+      <PhoneInterviewReport
+        role={role}
+        candidateName={name}
+        durationSeconds={timer}
+        report={analysisResult}
+        recordings={recordings}
+        onRetry={resetCall}
+        onDone={onBack}
+      />
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 animate-fade-in">
+    <div className="max-w-5xl mx-auto px-5 sm:px-8 py-8 sm:py-10 animate-fade-in font-sans">
       {onBack && step === 'setup' && (
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 mb-4 transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 mb-6 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
       )}
 
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
-        {/* Header */}
-        <div className="px-5 sm:px-8 py-5 border-b border-slate-100 flex items-center justify-between gap-4 bg-slate-50/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center shrink-0">
-              <Phone className="w-5 h-5 text-orange-600" />
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        {/* Clean Editorial Header */}
+        <div className="px-6 sm:px-8 py-5 border-b border-slate-200 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-9 h-9 bg-orange-50 border border-orange-200/80 rounded-lg flex items-center justify-center shrink-0">
+              <Phone className="w-4 h-4 text-orange-600" />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-bold text-slate-900">AI Phone Interview</h1>
-              <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{role}</p>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                AI Phone Interview
+              </h1>
+              <p className="text-xs font-medium text-slate-500">
+                {role} · Interviewer: {AI_INTERVIEWER_NAME}
+              </p>
             </div>
           </div>
 
           {step === 'call' && (
-            <div className="flex items-center gap-2.5">
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-                {mode === 'retell' ? 'Retell Live' : sttHint || 'AI Voice'}
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <span
+                  className={`w-2 h-2 rounded-full ${isCalling ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`}
+                />
+                {isCalling ? 'Live Call' : 'Connecting'}
               </span>
-              <div className="flex items-center gap-2 px-3.5 py-1.5 bg-white rounded-full border border-slate-200 shadow-sm">
-                <AlarmClock className="w-3.5 h-3.5 text-orange-500" />
-                <span className="text-xs sm:text-sm font-bold text-slate-700 tabular-nums">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50">
+                <AlarmClock className="w-3.5 h-3.5 text-orange-600" />
+                <span className="text-xs sm:text-sm font-semibold text-slate-900 tabular-nums">
                   {formatTime(timer)}
                 </span>
               </div>
@@ -797,7 +1184,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                   Ready for your phone screen?
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500">
-                  Audio-only two-way AI call with live voice transcription, pace/filler metrics, and feedback.
+                  Audio-only two-way AI call with live voice capture, candidate recordings, and post-call feedback.
                 </p>
               </div>
 
@@ -829,20 +1216,66 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-                    Speech / Translation Language
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      Microphone Input
+                    </label>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (isTestingMic) {
+                          stopAudioPipeline();
+                          setIsTestingMic(false);
+                        } else {
+                          const s = await initMicAndAudio();
+                          if (s) setIsTestingMic(true);
+                        }
+                      }}
+                      className="text-[11px] font-semibold text-blue-600 hover:underline"
+                    >
+                      {isTestingMic ? 'Stop Test' : 'Test Mic'}
+                    </button>
+                  </div>
                   <select
-                    value={speechLanguage}
-                    onChange={(e) => setSpeechLanguage(e.target.value)}
+                    value={selectedMicId}
+                    onChange={async (e) => {
+                      const nextId = e.target.value;
+                      setSelectedMicId(nextId);
+                      try {
+                        if (nextId) localStorage.setItem('firstinterview_mic_device_id', nextId);
+                        else localStorage.removeItem('firstinterview_mic_device_id');
+                      } catch {
+                        // ignore storage errors
+                      }
+                      if (isTestingMic) {
+                        await initMicAndAudio(nextId);
+                      }
+                    }}
                     className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
                   >
-                    {SPEECH_LANGUAGE_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
+                    <option value="">System Default Microphone</option>
+                    {audioDevices.map((d) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label}
                       </option>
                     ))}
                   </select>
+                  {isTestingMic && (
+                    <div className="mt-2 space-y-1">
+                      <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-blue-600 transition-all duration-75"
+                          style={{ width: `${Math.min(100, realVolume)}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {realVolume > 3
+                          ? 'Microphone is detecting your voice cleanly.'
+                          : 'Speak into your mic — if bar stays empty, pick another device above.'}
+                      </p>
+                    </div>
+                  )}
+                  {micError && <p className="text-xs text-amber-700 mt-1.5">{micError}</p>}
                 </div>
 
                 <div>
@@ -863,7 +1296,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                 type="button"
                 onClick={startCall}
                 disabled={loading}
-                className="w-full py-3 bg-orange-500 text-white rounded-xl font-bold text-sm hover:bg-orange-600 transition-all shadow-lg shadow-orange-500/20 active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2.5"
+                className="w-full py-3 bg-slate-900 text-white rounded-xl font-semibold text-sm hover:bg-slate-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <>
@@ -872,7 +1305,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                   </>
                 ) : (
                   <>
-                    <Phone className="w-4 h-4 fill-current" />
+                    <Phone className="w-4 h-4" />
                     Start Interview Call
                   </>
                 )}
@@ -882,8 +1315,21 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
         ) : (
           <div className="p-5 sm:p-8 space-y-6">
             {micError && (
-              <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
-                {micError}
+              <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex flex-wrap items-center justify-between gap-2">
+                <span>{micError}</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const s = await initMicAndAudio();
+                    if (s && activeTurnRef.current === 'user' && !isMutedRef.current) {
+                      startSpeech(s);
+                      startTurnRecording(s);
+                    }
+                  }}
+                  className="px-3 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100/60 transition-colors"
+                >
+                  Retry Mic
+                </button>
               </div>
             )}
 
@@ -907,7 +1353,10 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                       <User className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900">AI Interviewer</h3>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {AI_INTERVIEWER_NAME}{' '}
+                        <span className="text-xs font-medium text-slate-400">· AI Interviewer</span>
+                      </h3>
                       <p
                         className={`text-[10px] font-bold uppercase tracking-wider ${
                           activeTurn === 'agent' ? 'text-orange-500' : 'text-slate-400'
@@ -992,12 +1441,12 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                   </div>
                 </div>
 
-                <div className="min-h-[100px] bg-white rounded-xl p-4 border border-slate-100 text-sm text-slate-600 leading-relaxed">
+                <div className="min-h-[100px] max-h-44 overflow-y-auto bg-white rounded-xl p-4 border border-slate-100 text-sm text-slate-700 leading-relaxed space-y-2">
                   {liveDraftText ? (
-                    <span>{liveDraftText}</span>
+                    <p className="whitespace-pre-wrap">{liveDraftText}</p>
                   ) : activeTurn === 'agent' && mode === 'builtin' ? (
                     <div className="flex flex-col items-start gap-2">
-                      <span className="text-slate-400 italic">AI interviewer is speaking...</span>
+                      <span className="text-slate-400 italic">{AI_INTERVIEWER_NAME} is speaking...</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -1011,6 +1460,8 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                         Interrupt &amp; speak now
                       </button>
                     </div>
+                  ) : sttHint && (sttHint.includes('Check backend') || sttHint.includes('unavailable') || sttHint.includes('No active')) ? (
+                    <span className="text-amber-700 text-xs font-medium">{sttHint}</span>
                   ) : (
                     <span className="text-slate-400 italic">
                       {isMuted ? 'Microphone is muted.' : 'Listening — speak into your microphone...'}
@@ -1019,30 +1470,6 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Live Audio Metrics Bar */}
-            {mode === 'builtin' && (
-              <div className="grid grid-cols-3 gap-3">
-                <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pace</div>
-                  <div className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
-                    {liveWpm > 0 ? `${liveWpm} WPM` : '—'}
-                  </div>
-                </div>
-                <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fillers</div>
-                  <div className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
-                    {fillerCount}
-                  </div>
-                </div>
-                <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Voice Stability</div>
-                  <div className="text-sm sm:text-base font-bold text-slate-900 tabular-nums">
-                    {voiceStability > 0 ? `${voiceStability}%` : '—'}
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Answer Submit Bar (Built-in Mode) */}
             {mode === 'builtin' && (
@@ -1124,49 +1551,8 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
                 </button>
               )}
             </div>
-
-            {/* Conversation History */}
-            {messages.length > 0 && (
-              <div className="border-t border-slate-100 pt-5">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  Call Transcript ({messages.length})
-                </div>
-                <div className="max-h-48 overflow-y-auto space-y-2.5 pr-1">
-                  {messages.map((m, idx) => (
-                    <div
-                      key={idx}
-                      className={`text-xs sm:text-sm rounded-xl px-3.5 py-2.5 ${
-                        m.role === 'agent'
-                          ? 'bg-slate-50 text-slate-700 border border-slate-100'
-                          : 'bg-blue-50/60 text-slate-800 border border-blue-100'
-                      }`}
-                    >
-                      <span className="font-bold text-[10px] uppercase tracking-wider text-slate-400 block mb-0.5">
-                        {m.role === 'agent' ? 'Interviewer' : name}
-                      </span>
-                      {m.content}
-                    </div>
-                  ))}
-                  <div ref={transcriptEndRef} />
-                </div>
-              </div>
-            )}
           </div>
         )}
-
-        {/* Footer Status */}
-        <div className="px-5 sm:px-8 py-3.5 bg-slate-900 text-white flex items-center justify-between text-[11px]">
-          <div className="flex items-center gap-2 text-slate-300 font-semibold">
-            <span
-              className={`w-2 h-2 rounded-full ${isCalling ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`}
-            />
-            {isCalling ? 'CALL ACTIVE' : 'STANDBY'}
-          </div>
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            {mode === 'retell' ? 'Powered by Retell AI' : 'Built-in AI Voice Engine'}
-          </span>
-        </div>
       </div>
     </div>
   );

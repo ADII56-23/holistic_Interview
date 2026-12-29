@@ -29,7 +29,6 @@ import NotesPage from './components/NotesPage'
 import ResumeBuilder from './components/ResumeBuilder'
 import RoleSelection from './components/RoleSelection'
 import ResumeIntegration from './components/ResumeIntegration'
-import HireVueInterview from './components/HireVueInterview'
 import AuthModal from './components/AuthModal'
 import SignUpPage from './components/SignUpPage'
 import ProfilePage, { type CandidateProfile } from './components/ProfilePage'
@@ -673,9 +672,10 @@ function App() {
         )}
 
         {view === 'hirevue_interview' && (
-          <HireVueInterview
-            onBack={() => setView('preparation')}
-            role={interviewRole}
+          <ComingSoonPage
+            featureName="HireVue Interview"
+            onGoHome={() => setView('landing')}
+            onNavigate={setView}
           />
         )}
 

@@ -15,7 +15,7 @@ const Preparation: React.FC<PreparationProps> = ({
   onRoleChange,
   selectedRole = 'Software Engineer',
 }) => {
-  const [selectedType, setSelectedType] = useState('general');
+  const [selectedType, setSelectedType] = useState('phone');
   const [role, setRole] = useState(selectedRole || 'Software Engineer');
 
   useEffect(() => {
@@ -36,6 +36,14 @@ const Preparation: React.FC<PreparationProps> = ({
 
   const interviewTypes = [
     {
+      id: 'phone',
+      title: 'Phone Interview',
+      description: 'Interactive audio-only AI mock call with live speech, voice metrics, and feedback.',
+      tag: 'For Audio-only Interviews',
+      icon: <Phone className="w-12 h-12" />,
+      image: '/interview-phone.svg',
+    },
+    {
       id: 'general',
       title: 'General Interview',
       description: 'A reliable choice that works well in nearly all scenarios.',
@@ -46,18 +54,10 @@ const Preparation: React.FC<PreparationProps> = ({
     {
       id: 'hirevue',
       title: 'HireVue Interview',
-      description: 'Explainable AI assessment of WPM, filler usage, pitch variance, and volume stability.',
-      tag: 'Premium AI Inference',
+      description: 'Video-based behavioral simulation with pacing and delivery analytics.',
+      tag: 'Coming Soon',
       icon: <MessageSquare className="w-12 h-12" />,
       image: '/interview-hirevue.svg',
-    },
-    {
-      id: 'phone',
-      title: 'Phone Interview',
-      description: 'Interactive audio-only AI mock call with live speech, voice metrics, and feedback.',
-      tag: 'For Audio-only Interviews',
-      icon: <Phone className="w-12 h-12" />,
-      image: '/interview-phone.svg',
     },
   ];
 

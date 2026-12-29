@@ -210,7 +210,7 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({
             <div className="divide-y divide-slate-200/80 border-t border-b border-slate-200/80">
               {analysis.improvements.map((tip, i) => (
                 <div key={i} className="py-4 flex items-start gap-4">
-                  <span className="text-xs font-bold text-slate-400 tabular-nums pt-0.5 w-5 shrink-0">
+                  <span className="text-xs font-bold text-blue-600 tabular-nums pt-0.5 w-5 shrink-0">
                     0{i + 1}
                   </span>
                   <p className="text-sm text-slate-700 leading-relaxed">{tip}</p>
@@ -256,6 +256,9 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({
           <ArrowLeft className="w-4 h-4" />
           Back
         </button>
+        <p className="text-xs font-bold uppercase tracking-wider text-blue-600 mb-1.5">
+          ATS Analysis
+        </p>
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-2">
           Resume Checker
         </h1>
@@ -287,8 +290,8 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({
         }}
         className={`rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition-colors cursor-pointer bg-white ${
           isDragging
-            ? 'border-slate-900 bg-slate-50'
-            : 'border-slate-200 hover:border-slate-400'
+            ? 'border-blue-500 bg-blue-50/40'
+            : 'border-slate-200 hover:border-blue-400'
         }`}
       >
         <input
@@ -309,7 +312,7 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto text-slate-600">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center mx-auto text-blue-600">
               {fileName ? <FileText className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
             </div>
             <div className="space-y-1">
@@ -327,7 +330,7 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({
                   e.stopPropagation();
                   fileInputRef.current?.click();
                 }}
-                className="px-6 py-2.5 bg-slate-900 text-white rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors"
+                className="px-6 py-2.5 bg-blue-600 text-white rounded-full text-sm font-semibold hover:bg-blue-700 transition-colors"
               >
                 Choose PDF File
               </button>

@@ -106,16 +106,21 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
   return (
     <div className="animate-fade-in relative z-10 bg-white text-slate-900 overflow-x-hidden">
       {/* Hero Section */}
-      <section aria-label="Introduction" className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-16 sm:pb-24 lg:flex lg:items-center lg:gap-12">
-        <div className="lg:w-[45%] space-y-6 sm:space-y-8">
-          <p className="text-blue-400 font-bold tracking-tight text-base sm:text-lg">#AI Career Tool </p>
-          <h1 className="text-3xl sm:text-4xl md:text-[42px] font-bold leading-[1.15] sm:leading-[1.1] text-slate-900">
-            An AI Interview that automates entire job hunt.
-          </h1>
-          <p className="text-lg text-slate-550 font-medium leading-relaxed max-w-lg">
-            FirstInterview automates your entire job hunt with AI from job matching to interview prep.
+      <section
+        aria-label="Introduction"
+        className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 lg:pt-32 pb-12 sm:pb-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12"
+      >
+        <div className="lg:col-span-5 space-y-6">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+            AI Interview Workspace
           </p>
-          <div className="space-y-5">
+          <h1 className="text-3xl sm:text-4xl xl:text-[40px] font-bold tracking-tight leading-[1.32] sm:leading-[1.3] text-slate-950">
+            One workspace to prep, practice, and get hired.
+          </h1>
+          <p className="text-base sm:text-[17px] text-slate-600 font-normal leading-relaxed max-w-md pt-1">
+            Mock calls, coding copilot, study notes, and curated role tracks built to move you past screening.
+          </p>
+          <div className="space-y-4 pt-2">
             <button
               onClick={onStart}
               className="hero-cta-btn px-8 py-3 bg-slate-950 text-white rounded-[2rem] font-bold text-lg hover:bg-slate-800 transition-all shadow-lg active:scale-90"
@@ -172,29 +177,29 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
           </div>
         </div>
 
-        <div className="lg:w-[55%] mt-12 lg:mt-0 relative">
-          <div className="relative flex items-center justify-end">
+        <div className="lg:col-span-7 relative">
+          <div className="relative flex items-center justify-center lg:justify-end">
             <img
               src="/hero-illustration.png"
               alt="Candidates preparing with FirstInterview AI mock interview platform"
               loading="eager"
               fetchPriority="high"
-              className="hero-img-light w-full max-w-[650px] h-auto object-contain transform lg:scale-110 lg:translate-x-4"
+              className="hero-img-light w-full max-w-[680px] h-auto object-contain"
             />
             <img
               src="/hero-illustration-dark.jpg"
               alt="Candidates preparing with FirstInterview AI mock interview platform"
               loading="eager"
               fetchPriority="high"
-              className="hero-img-dark hidden w-full max-w-[650px] h-auto object-contain transform lg:scale-110 lg:translate-x-4"
+              className="hero-img-dark hidden w-full max-w-[640px] h-auto object-contain"
             />
           </div>
         </div>
       </section>
 
       {/* Logo Strip */}
-      <div className="max-w-7xl mx-auto px-6 pb-20">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 md:gap-12 border-t border-slate-100 pt-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-10 sm:pb-12">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-6 md:gap-12 border-t border-slate-100 pt-8">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
             Users landed roles at
           </p>
@@ -231,9 +236,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
             </span>
           </div>
         </div>
+      </div>
 
-        {/* How it works Section */}
-        <section aria-labelledby="how-it-works-heading" className="bg-slate-50/50 py-24">
+      {/* How it works Section */}
+      <section aria-labelledby="how-it-works-heading" className="bg-slate-50/50 py-16 sm:py-20">
           <div className="max-w-7xl mx-auto px-6 text-center">
             <p className="text-blue-500 font-bold tracking-wide text-sm mb-4">How it works?</p>
             <h2 id="how-it-works-heading" className="text-4xl md:text-6xl font-bold text-slate-900 mb-20 tracking-tight">
@@ -242,8 +248,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
 
             <div className="grid md:grid-cols-3 gap-12 mb-20">
               <div className="space-y-6 flex flex-col items-center">
-                <div className="w-12 h-12 text-slate-900">
-                  <CloudUpload className="w-full h-full stroke-[1.5]" />
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center p-3.5">
+                  <CloudUpload className="w-full h-full stroke-[1.75]" />
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-xl font-bold">Step 1:<br />Create a profile</h3>
@@ -254,8 +260,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
               </div>
 
               <div className="space-y-6 flex flex-col items-center">
-                <div className="w-12 h-12 text-slate-900">
-                  <Search className="w-full h-full stroke-[1.5]" />
+                <div className="w-14 h-14 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center p-3.5">
+                  <Search className="w-full h-full stroke-[1.75]" />
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-xl font-bold">Step 2:<br />Select a job role</h3>
@@ -266,8 +272,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
               </div>
 
               <div className="space-y-6 flex flex-col items-center">
-                <div className="w-12 h-12 text-slate-900">
-                  <Sparkles className="w-full h-full stroke-[1.5]" />
+                <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center p-3.5">
+                  <Sparkles className="w-full h-full stroke-[1.75]" />
                 </div>
                 <div className="space-y-2">
                   <h3 className="text-xl font-bold">Step 3:<br />One click .. and done</h3>
@@ -558,7 +564,6 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
             </div>
           </div>
         </footer>
-      </div>
     </div>
   );
 };

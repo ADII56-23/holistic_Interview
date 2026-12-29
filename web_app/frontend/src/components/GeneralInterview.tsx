@@ -165,17 +165,25 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         // Continue anyway, getUserMedia might still work
       }
 
-      // Try to get media stream with fallback options
+      // Try to get media stream with fallback options (honor saved mic device if selected)
+      let savedMicId = '';
+      try {
+        savedMicId = localStorage.getItem('firstinterview_mic_device_id') || '';
+      } catch {
+        savedMicId = '';
+      }
       let mediaStream;
       try {
         // First attempt: both video and audio
         mediaStream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
+          audio: savedMicId
+            ? { deviceId: { exact: savedMicId } }
+            : {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+              }
         });
       } catch (firstErr: any) {
         console.warn('First attempt failed, trying with basic constraints:', firstErr);

@@ -23,7 +23,7 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
           <Sparkles className="w-6 h-6" />
         </div> */}
 
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold uppercase tracking-wider mb-4">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-orange-600 text-[11px] font-semibold uppercase tracking-wider mb-4">
           {featureName ? `${featureName} · Coming Soon` : 'Coming Soon'}
         </span>
 
@@ -42,7 +42,7 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
           <button
             type="button"
             onClick={onGoHome}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-slate-900 text-white rounded-full font-semibold text-sm hover:bg-slate-800 transition-all shadow-sm active:scale-95"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-full font-semibold text-sm hover:bg-blue-700 transition-all shadow-sm active:scale-95"
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Home
@@ -50,9 +50,9 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('preparation_hub')}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-white text-slate-700 border border-slate-200 rounded-full font-semibold text-sm hover:bg-slate-50 transition-all active:scale-95"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-white text-slate-700 border border-slate-200 rounded-full font-semibold text-sm hover:border-blue-400 hover:bg-slate-50 transition-all active:scale-95"
           >
-            <Compass className="w-4 h-4 text-slate-500" />
+            <Compass className="w-4 h-4 text-orange-500" />
             Preparation Mode
           </button>
         </div>

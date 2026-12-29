@@ -625,7 +625,9 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
             </button>
             <span className="text-slate-300">|</span>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <FileText className="w-5 h-5 text-slate-700" />
+              <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center">
+                <FileText className="w-4 h-4" />
+              </span>
               AI Resume Builder
             </h1>
           </div>
@@ -662,7 +664,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                 <button
                   type="button"
                   onClick={handleDownloadPDF}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-orange-500 text-white text-xs font-semibold hover:bg-orange-600 transition-colors shadow-sm"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download PDF

@@ -375,6 +375,9 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 pb-8 mb-8 border-b border-slate-200/80">
         <div className="space-y-2 max-w-2xl">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+            Community Library
+          </p>
           <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
             Study Notes
           </h1>
@@ -389,7 +392,7 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
             setShowUpload(true);
             setUploadError('');
           }}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-orange-500 text-white rounded-full text-sm font-semibold hover:bg-orange-600 transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" />
           Upload Note
@@ -470,7 +473,9 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2">
-                <Upload className="w-5 h-5 text-slate-500" />
+                <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600">
+                  <Upload className="w-5 h-5" />
+                </div>
                 <p className="text-sm font-medium text-slate-700">
                   Choose a PDF, Word (.docx), or text note to upload
                 </p>
@@ -569,7 +574,7 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search approved notes by title, topic, or author..."
-            className="w-full h-11 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+            className="w-full h-11 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
           />
         </div>
 
@@ -581,8 +586,8 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
               onClick={() => setSelectedSubject(subj)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                 selectedSubject === subj
-                  ? 'bg-slate-900 border-slate-900 text-white'
-                  : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400 hover:text-slate-900'
+                  ? 'bg-blue-600 border-blue-600 text-white'
+                  : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-600'
               }`}
             >
               {subj}
@@ -626,12 +631,12 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
             return (
               <article
                 key={note.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:border-slate-300 hover:shadow-sm transition-all"
+                className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:border-blue-400 hover:shadow-sm transition-all"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold uppercase">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/70 text-blue-700 font-bold uppercase">
                         {note.file_type}
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600 font-medium truncate">
@@ -674,7 +679,7 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
                       href={apiUrl(`/api/v1/notes/${note.id}/view`)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 transition-colors"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       Preview

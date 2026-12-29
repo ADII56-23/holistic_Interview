@@ -84,6 +84,15 @@ class ContentAnalyzer:
         metrics: Dict[str, Any] = None,
     ) -> Dict[str, Any]:
         """Generates comprehensive interview feedback for a session."""
+        empty_markers = {"(no speech detected)", "(no verbal response captured)", "(audio response recorded)"}
+        real_words = sum(
+            len((t.get("answer") or "").strip().split())
+            for t in (transcripts or [])
+            if (t.get("answer") or "").strip().lower() not in empty_markers
+        )
+        if real_words == 0:
+            return self._get_fallback_feedback(metrics, transcripts)
+
         llm = self._get_llm()
         if not llm:
             return self._get_fallback_feedback(metrics, transcripts)
@@ -164,47 +173,90 @@ class ContentAnalyzer:
         transcripts: List[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """Builds structured feedback directly from extracted verbal/non-verbal/confidence metrics and transcripts."""
-        verbal = (metrics or {}).get("verbal", {})
-        non_verbal = (metrics or {}).get("non_verbal", {})
+        empty_markers = {"(no speech detected)", "(no verbal response captured)", "(audio response recorded)"}
+        valid_answers = [
+            (t.get("answer") or "").strip()
+            for t in (transcripts or [])
+            if (t.get("answer") or "").strip().lower() not in empty_markers and (t.get("answer") or "").strip()
+        ]
+        total_words = sum(len(a.split()) for a in valid_answers)
+
+        verbal = (metrics or {}).get("verbal") or {}
+        non_verbal = (metrics or {}).get("non_verbal") or {}
         conf = (metrics or {}).get("confidence_inference") or {}
 
-        wpm = int(round(verbal.get("speech_rate_wpm", 132) or 132))
-        filler_rate = round(float(verbal.get("filler_rate_pct", 3.5) or 0.0), 1)
-        verbal_score = int(round(verbal.get("speech_score", 80) or 80))
-        pace_score = max(40, min(100, int(100 - abs(wpm - 140) * 0.6)))
+        eye = non_verbal.get("eye_contact") or {}
+        posture = non_verbal.get("posture") or {}
+        expr = non_verbal.get("expressions") or {}
+        has_visual = bool(non_verbal)
+        eye_score = int(eye.get("score", 0)) if has_visual else 0
+        eye_pct = int(round(eye.get("percentage", 0))) if has_visual else 0
+        posture_score = int(posture.get("score", 0)) if has_visual else 0
+        posture_status = posture.get("status", "Not Measured") if has_visual else "Not Measured"
+        expr_status = expr.get("status", "Not Measured") if has_visual else "Not Measured"
+        non_verbal_score = int(round(non_verbal.get("overall_score", (eye_score + posture_score) / 2))) if has_visual else 0
+
+        if total_words == 0:
+            return {
+                "overall_score": 0,
+                "verbal_score": 0,
+                "non_verbal_score": non_verbal_score,
+                "content_score": 0,
+                "breakdown": {
+                    "speech": {
+                        "pace_score": 0,
+                        "filler_rate": 0.0,
+                        "confidence_score": 0,
+                        "wpm": 0,
+                        "tone": "No Speech Detected",
+                    },
+                    "body_language": {
+                        "eye_contact": {"score": eye_score, "percentage": eye_pct},
+                        "posture": {"score": posture_score, "status": posture_status},
+                        "facial_expressions": {"status": expr_status},
+                    },
+                    "content": {
+                        "relevance_score": 0,
+                        "star_score": 0,
+                        "clarity_score": 0,
+                    },
+                },
+                "strengths": [],
+                "improvements": [
+                    {
+                        "area": "Spoken Response Capture",
+                        "current_score": 0,
+                        "how_to_improve": "No speech was captured during your session (0 words). Check your microphone input and speak your answers clearly.",
+                    }
+                ],
+                "overall_summary": "No spoken answers were captured (0 words), so verbal and content scores are 0%. Check your microphone and try recording an answer again.",
+            }
+
+        wpm = int(round(verbal.get("speech_rate_wpm", 0) or 0))
+        filler_rate = round(float(verbal.get("filler_rate_pct", 0.0) or 0.0), 1)
+        verbal_score = int(round(verbal.get("speech_score", 0) or 0))
+        pace_score = max(0, min(100, int(100 - abs(wpm - 140) * 0.6))) if wpm > 0 else 0
         confidence_score = int(round(conf.get("overall_confidence_score", verbal_score) or verbal_score))
 
-        eye = non_verbal.get("eye_contact", {})
-        posture = non_verbal.get("posture", {})
-        expr = non_verbal.get("expressions", {})
-        eye_score = int(eye.get("score", 78))
-        eye_pct = int(round(eye.get("percentage", 72)))
-        posture_score = int(posture.get("score", 85))
-        posture_status = posture.get("status", "Good")
-        expr_status = expr.get("status", "Professional")
-        non_verbal_score = int(round(non_verbal.get("overall_score", (eye_score + posture_score) / 2)))
-
-        total_words = sum(len((t.get("answer") or "").split()) for t in (transcripts or []))
         has_result_words = any(
-            kw in " ".join((t.get("answer") or "").lower() for t in (transcripts or []))
+            kw in " ".join(a.lower() for a in valid_answers)
             for kw in ("result", "achieved", "improved", "reduced", "increased", "built", "led")
         )
-        star_score = 84 if has_result_words else 68
-        clarity_score = int(round(verbal.get("clarity_score", 86 if total_words >= 30 else 72)))
-        relevance_score = 85 if total_words >= 15 else 70
+        length_factor = min(1.0, total_words / 20.0)
+        star_score = round((84 if has_result_words else 55) * length_factor)
+        clarity_score = int(round(verbal.get("clarity_score", round(78 * length_factor))))
+        relevance_score = round(85 * length_factor)
         content_score = int(round((star_score + clarity_score + relevance_score) / 3))
-        overall_score = int(round((verbal_score + non_verbal_score + content_score) / 3))
+        overall_score = int(round((verbal_score + non_verbal_score + content_score) / (3 if has_visual else 2)))
 
         strengths = list(conf.get("positive_indicators") or [])
         if not strengths:
-            if verbal_score >= 75:
+            if verbal_score >= 70:
                 strengths.append(f"Steady speaking delivery ({wpm} WPM)")
-            if posture_score >= 75:
+            if has_visual and posture_score >= 75:
                 strengths.append(f"Composed posture ({posture_status})")
             if has_result_words:
                 strengths.append("Included concrete actions and outcomes")
-        if not strengths:
-            strengths = ["Clear articulation", "Professional composure", "Direct response structure"]
 
         improvements = []
         if filler_rate > 4.0:

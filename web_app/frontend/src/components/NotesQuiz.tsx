@@ -692,7 +692,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
       {stage === 'setup' && !showSaved && (
         <form
           onSubmit={handleGenerate}
-          className="bg-white border border-slate-200 border-t-4 border-t-slate-900 rounded-2xl shadow-sm overflow-hidden"
+          className="bg-white border border-slate-200 border-t-4 border-t-blue-600 rounded-2xl shadow-sm overflow-hidden"
         >
           <div className="p-6 sm:p-8 space-y-7">
             <div>
@@ -706,7 +706,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
 
             {/* File Dropzone */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-blue-600 mb-2">
                 1. Upload Study Material
               </label>
               <div
@@ -759,11 +759,11 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-2.5">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center">
-                      <Upload className="w-5 h-5 text-slate-600" />
+                    <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                      <Upload className="w-5 h-5" />
                     </div>
                     <p className="text-sm font-semibold text-slate-800">
-                      Drop your PDF or Word document here, or <span className="underline">browse</span>
+                      Drop your PDF or Word document here, or <span className="text-blue-600 underline">browse</span>
                     </p>
                     <p className="text-xs text-slate-400">Supports .pdf, .docx, and .txt files</p>
                   </div>
@@ -773,7 +773,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
 
             {/* Options Grid */}
             <div className="space-y-5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">
                 2. Configure Your Assessment
               </p>
 
@@ -869,8 +869,8 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
                         }}
                         className={`h-10 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
                           difficulty === lvl
-                            ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
-                            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'
+                            ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400'
                         }`}
                       >
                         {lvl}
@@ -936,7 +936,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
                   <button
                     type="submit"
                     disabled={generating || !file}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 disabled:opacity-45 shadow-sm transition-all active:scale-95"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-orange-500 text-white text-sm font-semibold rounded-xl hover:bg-orange-600 disabled:opacity-45 shadow-sm transition-all active:scale-95"
                   >
                     {generating && <Loader2 className="w-4 h-4 animate-spin" />}
                     {generating
@@ -950,7 +950,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
                 <button
                   type="submit"
                   disabled={generating || !file}
-                  className="inline-flex items-center gap-2 px-7 py-3 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 disabled:opacity-45 shadow-sm transition-all active:scale-95"
+                  className="inline-flex items-center gap-2 px-7 py-3 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-45 shadow-sm transition-all active:scale-95"
                 >
                   {`Continue (${numQuestions} ${numQuestions === 1 ? 'Question' : 'Questions'})`}
                 </button>
@@ -964,7 +964,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
       {stage === 'sheet' && (
         <div className="space-y-5">
           {/* Header Sheet Card */}
-          <div className="bg-white border border-slate-200 border-t-4 border-t-slate-900 rounded-2xl p-6 shadow-sm space-y-5">
+          <div className="bg-white border border-slate-200 border-t-4 border-t-blue-600 rounded-2xl p-6 shadow-sm space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -995,7 +995,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
               </div>
               <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-slate-900 transition-all duration-300"
+                  className="h-full bg-blue-600 transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -1009,8 +1009,8 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
                       onClick={() => scrollToQuestion(q.id)}
                       className={`w-7 h-7 rounded-lg text-xs font-semibold tabular-nums border transition-colors ${
                         done
-                          ? 'bg-slate-900 border-slate-900 text-white'
-                          : 'bg-white border-slate-200 text-slate-500 hover:border-slate-400'
+                          ? 'bg-blue-600 border-blue-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-500 hover:border-blue-400'
                       }`}
                     >
                       {idx + 1}
