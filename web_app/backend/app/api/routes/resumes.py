@@ -20,6 +20,14 @@ class SaveResumeRequest(BaseModel):
     data: Dict[str, Any]
 
 
+class PolishATSRequest(BaseModel):
+    target_role: str = ""
+    summary: str = ""
+    experience: list[Dict[str, Any]] = []
+    projects: list[Dict[str, Any]] = []
+    skills: str = ""
+
+
 def _serialize_saved_resume(item: SavedResume) -> Dict[str, Any]:
     return {
         "id": item.id,
@@ -96,8 +104,25 @@ def delete_saved_resume(
     return {"status": "deleted", "id": resume_id}
 
 
+@router.post("/polish-ats")
+async def polish_ats_resume(
+    payload: PolishATSRequest,
+    current_user: User = Depends(get_current_user),
+):
+    return await content_analyzer.polish_ats_resume(
+        target_role=payload.target_role,
+        summary=payload.summary,
+        experience=payload.experience,
+        projects=payload.projects,
+        skills=payload.skills,
+    )
+
+
 @router.post("/generate")
-async def generate_resume_content(request: AIResumeRequest):
+async def generate_resume_content(
+    request: AIResumeRequest,
+    current_user: User = Depends(get_current_user),
+):
     try:
         resume_data = await content_analyzer.generate_structured_resume(
             request.basic_info,
@@ -115,6 +140,7 @@ async def generate_resume_content(request: AIResumeRequest):
 async def analyze_resume_match(
     file: UploadFile = File(...),
     jd_text: str = Form(...),
+    current_user: User = Depends(get_current_user),
 ):
     print(f"DEBUG: Received analyze-match request for file: {file.filename}")
     try:

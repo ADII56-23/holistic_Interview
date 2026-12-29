@@ -5,11 +5,11 @@
 @layer base {
     html {
         font-size: 14px;
-        overflow-x: hidden;
+        overflow-x: clip;
     }
 
     body {
-        @apply bg-white text-slate-900 font-sans antialiased overflow-x-hidden;
+        @apply bg-white text-slate-900 font-sans antialiased overflow-x-clip;
     }
 }
 

@@ -98,10 +98,10 @@ const Preparation: React.FC<PreparationProps> = ({
           <div
             key={type.id}
             onClick={() => setSelectedType(type.id)}
-            className={`cursor-pointer rounded-2xl border-2 p-5 transition-all duration-300 relative group overflow-hidden ${
+            className={`cursor-pointer rounded-2xl border p-5 transition-colors relative group overflow-hidden ${
               selectedType === type.id
-                ? 'border-orange-500 bg-orange-50/10 shadow-lg shadow-orange-500/5'
-                : 'border-slate-100 bg-white hover:border-slate-200'
+                ? 'border-blue-600 bg-blue-50'
+                : 'border-slate-200 bg-white hover:border-slate-300'
             }`}
           >
             <div className="aspect-[4/3] mb-5 rounded-xl bg-slate-50 flex items-center justify-center p-4 border border-slate-100 overflow-hidden">
@@ -114,8 +114,8 @@ const Preparation: React.FC<PreparationProps> = ({
 
             <div className="text-center space-y-1.5">
               <span
-                className={`text-[10px] font-bold uppercase tracking-wider ${
-                  selectedType === type.id ? 'text-orange-500' : 'text-slate-400'
+                className={`text-[11px] font-semibold uppercase tracking-wider ${
+                  selectedType === type.id ? 'text-blue-600' : 'text-slate-400'
                 }`}
               >
                 {type.tag}
@@ -127,7 +127,7 @@ const Preparation: React.FC<PreparationProps> = ({
             </div>
 
             {selectedType === type.id && (
-              <div className="absolute top-4 right-4 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center">
+              <div className="absolute top-4 right-4 w-5 h-5 bg-blue-600 rounded-full flex items-center justify-center">
                 <div className="w-2 h-2 bg-white rounded-full"></div>
               </div>
             )}
@@ -139,7 +139,7 @@ const Preparation: React.FC<PreparationProps> = ({
       <div className="flex flex-col items-center gap-4">
         <button
           onClick={handleStartInterview}
-          className="px-9 py-3 bg-orange-500 text-white rounded-xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 flex items-center gap-3"
+          className="px-8 py-3 bg-slate-900 text-white rounded-xl font-semibold text-sm sm:text-base hover:bg-slate-800 transition-colors flex items-center gap-2"
         >
           Start Interview
         </button>

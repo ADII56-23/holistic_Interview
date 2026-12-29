@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CloudUpload, Search, Sparkles, Twitter, Instagram, Share2, Check, Copy, ArrowRight, Plus } from 'lucide-react';
+import { CloudUpload, Search, SlidersHorizontal, Share2, Check, Copy, ArrowRight, Plus, FileText } from 'lucide-react';
 import AvatarBadge from './AvatarBadge';
 import type { AppView } from '../seo';
 
@@ -48,6 +48,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
   const [copied, setCopied] = useState(false);
   const [roleIdx, setRoleIdx] = useState(0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(null);
+  const [resumeSplit, setResumeSplit] = useState(46);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -123,7 +124,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
           <div className="space-y-4 pt-2">
             <button
               onClick={onStart}
-              className="hero-cta-btn px-8 py-3 bg-slate-950 text-white rounded-[2rem] font-bold text-lg hover:bg-slate-800 transition-all shadow-lg active:scale-90"
+              className="hero-cta-btn px-7 py-3 bg-slate-950 text-white rounded-full font-semibold text-base hover:bg-slate-800 transition-colors"
             >
               Land more interviews for free
             </button>
@@ -239,46 +240,46 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
       </div>
 
       {/* How it works Section */}
-      <section aria-labelledby="how-it-works-heading" className="bg-slate-50/50 py-16 sm:py-20">
+      <section aria-labelledby="how-it-works-heading" className="bg-slate-50/50 py-16 sm:py-20 border-t border-slate-100">
           <div className="max-w-7xl mx-auto px-6 text-center">
-            <p className="text-blue-500 font-bold tracking-wide text-sm mb-4">How it works?</p>
-            <h2 id="how-it-works-heading" className="text-4xl md:text-6xl font-bold text-slate-900 mb-20 tracking-tight">
-              Perfect application for your preparation
+            <p className="text-blue-600 font-semibold tracking-wide text-xs uppercase mb-3">Workflow</p>
+            <h2 id="how-it-works-heading" className="text-3xl md:text-5xl font-bold text-slate-900 mb-14 tracking-tight">
+              Three steps to interview readiness
             </h2>
 
-            <div className="grid md:grid-cols-3 gap-12 mb-20">
-              <div className="space-y-6 flex flex-col items-center">
-                <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center p-3.5">
+            <div className="grid md:grid-cols-3 gap-10 mb-14">
+              <div className="space-y-4 flex flex-col items-center">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center p-3">
                   <CloudUpload className="w-full h-full stroke-[1.75]" />
                 </div>
-                <div className="space-y-2">
-                  <h3 className="text-xl font-bold">Step 1:<br />Create a profile</h3>
-                  <p className="text-slate-500 text-sm leading-relaxed max-w-[280px]">
-                    Create your profile by uploading an existing resume or create one from scratch using our resume builder.
+                <div className="space-y-1.5">
+                  <h3 className="text-lg font-bold text-slate-900">1. Build your profile</h3>
+                  <p className="text-slate-600 text-sm leading-relaxed max-w-[270px]">
+                    Upload an existing resume or create a clean, ATS-readable resume in minutes.
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-6 flex flex-col items-center">
-                <div className="w-14 h-14 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center p-3.5">
+              <div className="space-y-4 flex flex-col items-center">
+                <div className="w-12 h-12 rounded-xl bg-orange-50 border border-orange-100 text-orange-600 flex items-center justify-center p-3">
                   <Search className="w-full h-full stroke-[1.75]" />
                 </div>
-                <div className="space-y-2">
-                  <h3 className="text-xl font-bold">Step 2:<br />Select a job role</h3>
-                  <p className="text-slate-500 text-sm leading-relaxed max-w-[280px]">
-                    Prepare interview questions and analysis in FirstInterview
+                <div className="space-y-1.5">
+                  <h3 className="text-lg font-bold text-slate-900">2. Select a target role</h3>
+                  <p className="text-slate-600 text-sm leading-relaxed max-w-[270px]">
+                    Explore role roadmaps, required skills, study guides, and job descriptions.
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-6 flex flex-col items-center">
-                <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center p-3.5">
-                  <Sparkles className="w-full h-full stroke-[1.75]" />
+              <div className="space-y-4 flex flex-col items-center">
+                <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center p-3">
+                  <SlidersHorizontal className="w-full h-full stroke-[1.75]" />
                 </div>
-                <div className="space-y-2">
-                  <h3 className="text-xl font-bold">Step 3:<br />One click .. and done</h3>
-                  <p className="text-slate-500 text-sm leading-relaxed max-w-[280px]">
-                    One click, and we will track your Interview with AI, analyse your compatibility. create your perfect resume and more, ready to apply.
+                <div className="space-y-1.5">
+                  <h3 className="text-lg font-bold text-slate-900">3. Practice and review</h3>
+                  <p className="text-slate-600 text-sm leading-relaxed max-w-[270px]">
+                    Run mock phone interviews and coding sessions with immediate grammar, fluency, and ATS feedback.
                   </p>
                 </div>
               </div>
@@ -286,9 +287,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
 
             <button
               onClick={onStart}
-              className="px-10 py-4 bg-slate-950 text-white rounded-full font-bold text-lg hover:bg-slate-800 transition-all shadow-xl active:scale-95"
+              className="px-8 py-3 bg-slate-950 text-white rounded-full font-semibold text-sm sm:text-base hover:bg-slate-800 transition-colors"
             >
-              That's it! Give it a go!
+              Start practicing
             </button>
           </div>
         </section>
@@ -296,38 +297,38 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
         {/* Role-Specific Career Guidance Section */}
         <section aria-labelledby="role-specific-heading" className="py-20 bg-white border-t border-slate-100">
           <div className="max-w-4xl mx-auto px-6 text-center space-y-6">
-            <p className="text-blue-500 font-bold tracking-wide text-sm">
-              Role-Specific Guide
+            <p className="text-blue-600 font-semibold uppercase tracking-wider text-xs">
+              Role-Specific Guides
             </p>
 
             <h2
               id="role-specific-heading"
               className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight"
             >
-              Unable to choose a career?
+              Not sure which role fits best?
               <span className="block mt-2 text-slate-500 font-semibold text-xl sm:text-3xl">
-                Don&apos;t worry — explore{' '}
+                Explore{' '}
                 <span
                   key={roleIdx}
-                  className="inline-block text-slate-900 underline decoration-blue-400/70 decoration-2 underline-offset-8 animate-role-swap"
+                  className="inline-block text-slate-900 underline decoration-blue-500/70 decoration-2 underline-offset-8 animate-role-swap"
                 >
                   {CAREER_ROLES[roleIdx]}
                 </span>
               </span>
             </h2>
 
-            <p className="text-sm sm:text-base text-slate-500 max-w-lg mx-auto leading-relaxed">
-              See skills, roadmaps, books, and job descriptions before you start practicing.
+            <p className="text-sm sm:text-base text-slate-600 max-w-lg mx-auto leading-relaxed">
+              Review required tech stacks, learning roadmaps, recommended books, and real job descriptions.
             </p>
 
             <div className="pt-1">
               <a
                 href="/role-selection"
                 onClick={(e) => handleInternalLink(e, 'role_selection')}
-                className="inline-flex items-center gap-2 px-8 py-3.5 bg-slate-950 text-white rounded-full text-sm sm:text-base font-semibold hover:bg-slate-800 hover:-translate-y-0.5 transition-all shadow-lg active:scale-95 group"
+                className="inline-flex items-center gap-2 px-7 py-3 bg-slate-950 text-white rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors group"
               >
-                Check Out Role-Specific
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                Browse role guides
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
               </a>
             </div>
           </div>
@@ -345,6 +346,183 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
                   {role}
                 </a>
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Interactive Draggable Before / After Resume Comparison */}
+        <section aria-labelledby="resume-showcase-heading" className="py-20 bg-slate-50/50 border-t border-slate-100">
+          <div className="max-w-4xl mx-auto px-6">
+            <div className="text-center space-y-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+                AI Resume Builder
+              </p>
+              <h2
+                id="resume-showcase-heading"
+                className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight"
+              >
+                Want to create your first resume?
+                <span className="block mt-2 text-slate-500 font-semibold text-xl sm:text-3xl">
+                  Use our AI Resume Builder.
+                </span>
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 max-w-lg mx-auto leading-relaxed">
+                Drag the divider left or right to compare messy rough notes against a formatted ATS resume.
+              </p>
+            </div>
+
+            {/* Comparison Frame */}
+            <div className="max-w-3xl mx-auto mt-10 space-y-4">
+              <div className="flex items-center justify-between text-xs font-semibold px-1">
+                <button
+                  type="button"
+                  onClick={() => setResumeSplit(100)}
+                  className="text-orange-600 hover:underline"
+                >
+                  Rough Draft
+                </button>
+                <span className="text-slate-400 font-medium">Drag slider across sheet</span>
+                <button
+                  type="button"
+                  onClick={() => setResumeSplit(0)}
+                  className="text-blue-600 hover:underline"
+                >
+                  ATS Resume
+                </button>
+              </div>
+
+              <div className="relative rounded-2xl border border-slate-200 bg-white overflow-hidden select-none">
+                {/* Base Layer: Clean ATS Resume Sheet */}
+                <div
+                  className="resume-paper-sheet bg-white p-6 sm:p-9 text-slate-900 space-y-4"
+                  style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+                >
+                  <div className="flex items-start justify-between gap-4 pb-3 border-b border-slate-200">
+                    <div>
+                      <div className="text-base sm:text-lg font-bold tracking-wide uppercase text-slate-900">
+                        ADITYA NAYAK
+                      </div>
+                      <div className="text-xs text-slate-600 mt-0.5">
+                        Frontend Developer · Bengaluru · aditya@example.com · github.com/aditya
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[10px] font-bold uppercase text-blue-700 shrink-0">
+                      ATS Ready
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider border-b border-slate-900 pb-0.5">
+                      Professional Summary
+                    </div>
+                    <p className="text-slate-700 leading-relaxed pt-0.5">
+                      Frontend Developer experienced in React, TypeScript, and performance-focused web applications.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider border-b border-slate-900 pb-0.5 flex justify-between">
+                      <span>Experience</span>
+                      <span className="font-normal text-slate-600">2024 - Present</span>
+                    </div>
+                    <div className="font-bold text-slate-900 pt-0.5">Frontend Developer - TechStudio Labs</div>
+                    <ul className="list-disc ml-4 space-y-1 text-slate-800 leading-relaxed">
+                      <li>Built responsive React dashboard views reducing page load latency by 38%.</li>
+                      <li>Standardized reusable UI components adopted across 4 production web apps.</li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[11px] font-bold uppercase tracking-wider border-b border-slate-900 pb-0.5">
+                      Skills
+                    </div>
+                    <p className="text-slate-800 pt-0.5">
+                      <span className="font-bold">Technical Skills:</span> TypeScript, React, Next.js, Tailwind CSS, REST APIs, Git
+                    </p>
+                  </div>
+                </div>
+
+                {/* Top Clipped Layer: Rough Unformatted Notes */}
+                <div
+                  aria-hidden="true"
+                  className="resume-paper-sheet absolute inset-0 bg-slate-50 p-6 sm:p-9 text-slate-600 space-y-4 pointer-events-none"
+                  style={{
+                    clipPath: `inset(0 ${100 - resumeSplit}% 0 0)`,
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-4 pb-3 border-b border-dashed border-slate-300">
+                    <div>
+                      <div className="text-base sm:text-lg font-medium text-slate-700">
+                        aditya nayak resume final_v2
+                      </div>
+                      <div className="text-xs text-slate-400 mt-0.5">
+                        adityanayak123@gmail.com | india
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-orange-50 border border-orange-200 text-[10px] font-bold uppercase text-orange-700 shrink-0">
+                      Raw Draft
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[11px] font-semibold text-slate-500">about me:</div>
+                    <p className="text-slate-500 leading-relaxed pt-0.5">
+                      i am looking for a frontend job and i know react javascript and css websites...
+                    </p>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[11px] font-semibold text-slate-500">work:</div>
+                    <div className="font-medium text-slate-600 pt-0.5">intern at techstudio</div>
+                    <ul className="space-y-1 text-slate-500 leading-relaxed">
+                      <li>- i worked on dashboard pages and fixed slow loading screens</li>
+                      <li>- helped team make buttons and forms for other projects</li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1 text-xs">
+                    <div className="text-[11px] font-semibold text-slate-500">skills:</div>
+                    <p className="text-slate-500 pt-0.5">
+                      coding, websites, teamwork, fast learner
+                    </p>
+                  </div>
+                </div>
+
+                {/* Vertical Divider & Drag Handle */}
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-0 w-0.5 bg-blue-600 pointer-events-none z-20"
+                  style={{ left: `${resumeSplit}%` }}
+                >
+                  <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-blue-600 text-white shadow-md flex items-center justify-center text-xs font-bold border-2 border-white">
+                    ↔
+                  </div>
+                </div>
+
+                {/* Native Accessible Range Drag Overlay */}
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={resumeSplit}
+                  onChange={(e) => setResumeSplit(Number(e.target.value))}
+                  aria-label="Compare rough draft and ATS formatted resume"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize z-30 m-0"
+                />
+              </div>
+            </div>
+
+            <div className="mt-9 text-center">
+              <a
+                href="/resume-builder"
+                onClick={(e) => handleInternalLink(e, 'resume_builder')}
+                className="inline-flex items-center gap-2 px-7 py-3 bg-slate-950 text-white rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors group"
+              >
+                <FileText className="w-4 h-4" />
+                Use our AI Resume Builder
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </a>
             </div>
           </div>
         </section>
@@ -491,79 +669,6 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
             </div>
           </div>
         </section>
-
-        {/* Footer Section */}
-        <footer className="mt-12 pt-20 pb-10 border-t border-slate-100">
-          <div className="max-w-7xl mx-auto px-6">
-            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-12 mb-20">
-              {/* Logo Column */}
-              <div className="lg:col-span-2 space-y-6">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
-                    <span className="text-white font-bold font-serif">1</span>
-                  </div>
-                  <span className="text-2xl font-bold tracking-tight text-slate-900">FirstInterview</span>
-                </div>
-              </div>
-
-              {/* Product Column */}
-              <div className="space-y-6">
-                <h2 className="font-bold text-slate-900 text-sm uppercase tracking-wider">Product</h2>
-                <ul className="space-y-3 text-sm font-medium text-slate-500">
-                  <li><a href="/resume-builder" onClick={(e) => handleInternalLink(e, 'resume_builder')} className="hover:text-slate-900 transition-colors">AI Resume</a></li>
-                  <li><a href="/coding-copilot" onClick={(e) => handleInternalLink(e, 'coding_copilot')} className="hover:text-slate-900 transition-colors">AI coding analyse</a></li>
-                  <li><a href="/library" onClick={(e) => handleInternalLink(e, 'library')} className="hover:text-slate-900 transition-colors">Book library</a></li>
-                  <li><a href="/preparation-hub" onClick={(e) => handleInternalLink(e, 'preparation_hub')} className="hover:text-slate-900 transition-colors">AI Interview Prep</a></li>
-                  <li><a href="/mock-interview" onClick={(e) => handleInternalLink(e, 'preparation')} className="hover:text-slate-900 transition-colors">AI Mock Interview</a></li>
-                  <li><a href="/quiz" onClick={(e) => handleInternalLink(e, 'quiz')} className="hover:text-slate-900 transition-colors">Quizzes</a></li>
-                </ul>
-              </div>
-
-              {/* Resources Column */}
-              <div className="space-y-6">
-                <h2 className="font-bold text-slate-900 text-sm uppercase tracking-wider">Resources</h2>
-                <ul className="space-y-3 text-sm font-medium text-slate-500">
-                  <li><a href="/role-selection" onClick={(e) => handleInternalLink(e, 'role_selection')} className="hover:text-slate-900 transition-colors">Role Tracks</a></li>
-                  <li><a href="/resume-integration" onClick={(e) => handleInternalLink(e, 'resume_integration')} className="hover:text-slate-900 transition-colors">Resume Analyzer</a></li>
-                  <li><a href="/hirevue-interview" onClick={(e) => handleInternalLink(e, 'hirevue_interview')} className="hover:text-slate-900 transition-colors">HireVue Practice</a></li>
-                  <li><a href="/general-interview" onClick={(e) => handleInternalLink(e, 'general_interview')} className="hover:text-slate-900 transition-colors">General Interview</a></li>
-                  <li><a href="/phone-interview" onClick={(e) => handleInternalLink(e, 'phone_interview')} className="hover:text-slate-900 transition-colors">Phone Screen Coach</a></li>
-                </ul>
-              </div>
-
-              {/* Follow Us Column */}
-              <div className="space-y-6">
-                <h2 className="font-bold text-slate-900 text-sm uppercase tracking-wider">Follow Us</h2>
-                <div className="space-y-4">
-                  <a href="/preparation-hub" onClick={(e) => handleInternalLink(e, 'preparation_hub')} className="block text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors">Get Started</a>
-                  <div className="flex items-center gap-4">
-                    <a href="https://x.com" target="_blank" rel="noopener noreferrer" aria-label="FirstInterview on X" className="w-10 h-10 bg-black text-white rounded-full flex items-center justify-center hover:scale-110 transition-transform shadow-lg shadow-black/10">
-                      <Twitter className="w-5 h-5 fill-current" />
-                    </a>
-                    <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="FirstInterview on Instagram" className="w-10 h-10 bg-black text-white rounded-full flex items-center justify-center hover:scale-110 transition-transform shadow-lg shadow-black/10">
-                      <Instagram className="w-5 h-5" />
-                    </a>
-                    <a href="https://discord.com" target="_blank" rel="noopener noreferrer" aria-label="FirstInterview on Discord" className="w-10 h-10 bg-black text-white rounded-full flex items-center justify-center hover:scale-110 transition-transform shadow-lg shadow-black/10">
-                      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
-                        <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0a13.14 13.14 0 0 0-.617-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.041-.106a13.107 13.107 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128a10.2 10.2 0 0 0 .372-.292a.074.074 0 0 1 .077-.01a13.525 13.525 0 0 0 10.986 0a.074.074 0 0 1 .077.01c.124.098.249.196.372.292a.077.077 0 0 1-.006.127a12.299 12.299 0 0 1-1.873.892a.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028a19.839 19.839 0 0 0 6.002-3.03a.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.946 2.418-2.157 2.418z" />
-                      </svg>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Bottom Bar */}
-            <div className="pt-8 border-t border-slate-100 flex flex-col md:flex-row items-center justify-center gap-4 text-xs font-bold text-slate-500">
-              <div className="flex items-center gap-1.5">
-                <span>Made by FirstInterview with</span>
-                <span className="text-red-500 animate-pulse text-sm">❤️</span>
-              </div>
-              <div className="hidden md:block w-px h-3 bg-slate-200"></div>
-              <span>Copyright © 2026 FirstInterview</span>
-            </div>
-          </div>
-        </footer>
     </div>
   );
 };

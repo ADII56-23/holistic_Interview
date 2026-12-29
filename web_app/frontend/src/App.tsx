@@ -36,10 +36,30 @@ import AvatarBadge from './components/AvatarBadge'
 import NotFoundPage from './components/NotFoundPage'
 import ComingSoonPage from './components/ComingSoonPage'
 import ContactPage from './components/ContactPage'
+import SiteFooter from './components/SiteFooter'
 import { VIEW_SEO, getViewFromLocation, applySeoForView, type AppView } from './seo'
 import { apiUrl } from './config/api'
 
 type View = AppView;
+
+const FOOTER_HIDDEN_VIEWS = new Set<AppView>([
+  'coding_copilot',
+  'phone_interview',
+  'general_interview',
+  'interview',
+  'quiz',
+  'resume_builder',
+]);
+
+const PUBLIC_VIEWS = new Set<AppView>([
+  'landing',
+  'signup',
+  'contact',
+  'notes',
+  'library',
+  'coming_soon',
+  'not_found',
+]);
 
 function App() {
   const [view, setView] = useState<View>(() =>
@@ -61,6 +81,7 @@ function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
+  const [pendingView, setPendingView] = useState<View | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       return localStorage.getItem('firstinterview_theme') === 'dark';
@@ -88,6 +109,22 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isAuthenticated = Boolean(userEmail && localStorage.getItem('token'));
+  const userScopeKey = (userProfile as any)?.id || userEmail || 'guest';
+
+  const navigateTo = (nextView: View) => {
+    setMobileMenuOpen(false);
+    if (!PUBLIC_VIEWS.has(nextView) && !(userEmail && localStorage.getItem('token'))) {
+      setPendingView(nextView);
+      setAuthMode('signin');
+      setShowAuthModal(true);
+      return;
+    }
+    setShowAuthModal(false);
+    setView(nextView);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   // Check auth profile on load and handle browser back/forward navigation
   useEffect(() => {
     const handlePopState = () => {
@@ -100,7 +137,17 @@ function App() {
       fetch(apiUrl('/api/v1/users/me'), {
         headers: { Authorization: `Bearer ${token}` },
       })
-        .then((res) => (res.ok ? res.json() : null))
+        .then((res) => {
+          if (res.status === 401) {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user_email');
+            localStorage.removeItem('user_profile');
+            setUserEmail(null);
+            setUserProfile(null);
+            return null;
+          }
+          return res.ok ? res.json() : null;
+        })
         .then((data) => {
           if (data) {
             setUserProfile(data);
@@ -115,6 +162,11 @@ function App() {
         .catch(() => {
           // Keep locally cached profile if offline
         });
+    } else if (localStorage.getItem('user_email') || localStorage.getItem('user_profile')) {
+      localStorage.removeItem('user_email');
+      localStorage.removeItem('user_profile');
+      setUserEmail(null);
+      setUserProfile(null);
     }
 
     return () => window.removeEventListener('popstate', handlePopState);
@@ -137,6 +189,7 @@ function App() {
       setView('preparation_hub');
       return;
     }
+    setPendingView('preparation_hub');
     setView('signup');
   };
 
@@ -167,7 +220,9 @@ function App() {
       // ignore invalid JSON
     }
     setShowAuthModal(false);
-    setView('preparation_hub');
+    const next = pendingView && !PUBLIC_VIEWS.has(pendingView) ? pendingView : 'preparation_hub';
+    setPendingView(null);
+    setView(next);
   };
 
   const handleSignUpSuccess = (user: { email: string; full_name?: string; target_role?: string; avatar?: string }) => {
@@ -176,7 +231,9 @@ function App() {
     if (user.target_role) {
       setInterviewRole(user.target_role);
     }
-    setView('preparation_hub');
+    const next = pendingView && !PUBLIC_VIEWS.has(pendingView) ? pendingView : 'preparation_hub';
+    setPendingView(null);
+    setView(next);
   };
 
   const handleProfileUpdated = (updated: CandidateProfile) => {
@@ -193,37 +250,36 @@ function App() {
     localStorage.removeItem('user_profile');
     setUserEmail(null);
     setUserProfile(null);
+    setPendingView(null);
     setMobileMenuOpen(false);
     setView('landing');
   };
 
   const proceedToInterview = (type: string) => {
     if (type === 'quiz') {
-      setView('quiz');
+      navigateTo('quiz');
     } else if (type === 'general') {
-      // For General Interview we use our new structured component
-      setView('general_interview');
+      navigateTo('general_interview');
     } else if (type === 'hirevue') {
-      setView('hirevue_interview');
+      navigateTo('hirevue_interview');
     } else if (type === 'phone') {
-      setView('phone_interview');
+      navigateTo('phone_interview');
     } else if (type === 'coding') {
-      setView('coding_copilot');
+      navigateTo('coding_copilot');
     } else {
-      // Default to standard recorder for others
-      setView('interview');
+      navigateTo('interview');
     }
   };
 
   const handleHubSelection = (feature: string) => {
     if (feature === 'quiz') {
-      setView('quiz');
+      navigateTo('quiz');
     } else if (feature === 'coding') {
-      setView('coding_copilot');
+      navigateTo('coding_copilot');
     } else if (feature === 'role_selection') {
-      setView('role_selection');
+      navigateTo('role_selection');
     } else {
-      setView('preparation');
+      navigateTo('preparation');
     }
   };
 
@@ -246,7 +302,7 @@ function App() {
                 : 'relative z-50 pt-2 sm:pt-4 px-3 sm:px-6'
             }
           >
-            <div className="max-w-7xl mx-auto bg-white/80 backdrop-blur-md border border-slate-100 rounded-2xl sm:rounded-[2.5rem] shadow-xl shadow-slate-900/5 h-16 sm:h-20 flex items-center justify-between px-4 sm:px-8">
+            <div className="max-w-7xl mx-auto bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-2xl shadow-sm h-16 flex items-center justify-between px-4 sm:px-6">
               <div className="flex items-center gap-2 cursor-pointer shrink-0" onClick={() => { setView('landing'); setMobileMenuOpen(false); }}>
                 <div className="w-8 h-8 bg-slate-900 rounded-lg flex items-center justify-center">
                   <span className="text-white font-bold font-serif">1</span>
@@ -257,15 +313,15 @@ function App() {
               <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
                 <button onClick={() => setView('landing')} className="hover:text-slate-900 transition-colors">Home</button>
                 <div className="relative group">
-                  <button onClick={() => setView('preparation_hub')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
+                  <button onClick={() => navigateTo('preparation_hub')} className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
                     Tools <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
                   </button>
 
                   <div className="absolute top-full -left-4 w-72 pt-2 invisible group-hover:visible opacity-0 group-hover:opacity-100 transition-all duration-200 transform origin-top-left z-50">
-                    <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-2 overflow-hidden ring-1 ring-slate-900/5">
+                    <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-2 overflow-hidden">
                       <div className="grid gap-1">
                         <button
-                          onClick={() => setView('preparation_hub')}
+                          onClick={() => navigateTo('preparation_hub')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
                           <div className="p-2 bg-blue-50 text-blue-600 rounded-lg group-hover/item:bg-blue-100 transition-colors">
@@ -273,12 +329,12 @@ function App() {
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900 text-sm">Preparation</div>
-                            <div className="text-xs text-slate-500">Coding and Quizs</div>
+                            <div className="text-xs text-slate-500">Coding and Quizzes</div>
                           </div>
                         </button>
 
                         <button
-                          onClick={() => setView('preparation')}
+                          onClick={() => navigateTo('preparation')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
                           <div className="p-2 bg-purple-50 text-purple-600 rounded-lg group-hover/item:bg-purple-100 transition-colors">
@@ -291,7 +347,7 @@ function App() {
                         </button>
 
                         <button
-                          onClick={() => setView('resume_builder')}
+                          onClick={() => navigateTo('resume_builder')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
                           <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
@@ -304,7 +360,7 @@ function App() {
                         </button>
 
                         <button
-                          onClick={() => setView('role_selection')}
+                          onClick={() => navigateTo('role_selection')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
                           <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
@@ -317,7 +373,7 @@ function App() {
                         </button>
 
                         <button
-                          onClick={() => setView('resume_integration')}
+                          onClick={() => navigateTo('resume_integration')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
                           <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
@@ -508,7 +564,7 @@ function App() {
                       onClick={openSignIn}
                       className="hidden sm:inline-flex px-3 sm:px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
                     >
-                      log In
+                      Log In
                     </button>
                     <button
                       onClick={startInterview}
@@ -539,31 +595,31 @@ function App() {
                   Home
                 </button>
                 <button
-                  onClick={() => { setView('preparation_hub'); setMobileMenuOpen(false); }}
+                  onClick={() => navigateTo('preparation_hub')}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Preparation Hub
                 </button>
                 <button
-                  onClick={() => { setView('preparation'); setMobileMenuOpen(false); }}
+                  onClick={() => navigateTo('preparation')}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Mock Interview
                 </button>
                 <button
-                  onClick={() => { setView('resume_builder'); setMobileMenuOpen(false); }}
+                  onClick={() => navigateTo('resume_builder')}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   AI Resume Builder
                 </button>
                 <button
-                  onClick={() => { setView('role_selection'); setMobileMenuOpen(false); }}
+                  onClick={() => navigateTo('role_selection')}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Role Specific
                 </button>
                 <button
-                  onClick={() => { setView('resume_integration'); setMobileMenuOpen(false); }}
+                  onClick={() => navigateTo('resume_integration')}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Resume Checker
@@ -603,7 +659,7 @@ function App() {
 
       <main>
         {view === 'landing' && (
-          <LandingPage onStart={startInterview} onNavigate={setView} />
+          <LandingPage onStart={startInterview} onNavigate={navigateTo} />
         )}
 
         {view === 'contact' && (
@@ -618,7 +674,7 @@ function App() {
           <ComingSoonPage
             featureName={comingSoonFeature}
             onGoHome={() => setView('landing')}
-            onNavigate={setView}
+            onNavigate={navigateTo}
           />
         )}
 
@@ -626,7 +682,7 @@ function App() {
           <NotFoundPage
             attemptedPath={window.location.pathname}
             onGoHome={() => setView('landing')}
-            onNavigate={setView}
+            onNavigate={navigateTo}
           />
         )}
 
@@ -636,51 +692,6 @@ function App() {
             onSuccess={handleSignUpSuccess}
             onSwitchToSignIn={openSignIn}
           />
-        )}
-
-        {view === 'profile' && userEmail && (
-          <ProfilePage
-            profile={userProfile || { email: userEmail }}
-            onBack={() => setView('landing')}
-            onOpenHub={() => setView('preparation_hub')}
-            onProfileUpdated={handleProfileUpdated}
-            onSignOut={handleLogout}
-            isDark={isDark}
-            onToggleTheme={toggleTheme}
-          />
-        )}
-
-        {view === 'preparation_hub' && (
-          <PreparationHub onBack={() => setView('landing')} onSelectFeature={handleHubSelection} />
-        )}
-
-        {view === 'preparation' && (
-          <Preparation
-            onBack={() => setView('preparation_hub')}
-            onStartInterview={proceedToInterview}
-            onRoleChange={setInterviewRole}
-            selectedRole={interviewRole}
-          />
-        )}
-
-        {view === 'general_interview' && (
-          <GeneralInterview
-            onBack={() => setView('preparation')}
-            role={interviewRole}
-            jd={selectedJD}
-          />
-        )}
-
-        {view === 'hirevue_interview' && (
-          <ComingSoonPage
-            featureName="HireVue Interview"
-            onGoHome={() => setView('landing')}
-            onNavigate={setView}
-          />
-        )}
-
-        {view === 'quiz' && (
-          <Quiz onBack={() => setView('preparation_hub')} />
         )}
 
         {view === 'library' && (
@@ -694,21 +705,116 @@ function App() {
           />
         )}
 
-        {view === 'coding_copilot' && (
-          <CodingCopilot onBack={() => setView('preparation')} role={interviewRole} />
+        {!PUBLIC_VIEWS.has(view) && !isAuthenticated && (
+          <section className="max-w-lg mx-auto px-5 py-20 sm:py-28 text-center animate-fade-in">
+            <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 space-y-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
+                Sign In Required
+              </p>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                Sign in to access your workspace
+              </h1>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Your Coding IDE files, quizzes, saved resumes, and mock interviews are private to your account. Library Books and Community Notes remain open to everyone.
+              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingView(view);
+                    openSignIn();
+                  }}
+                  className="w-full sm:w-auto px-6 py-2.5 bg-slate-900 text-white rounded-lg text-sm font-semibold hover:bg-slate-800 transition-colors"
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingView(view);
+                    openSignUp();
+                  }}
+                  className="w-full sm:w-auto px-6 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:border-blue-500 hover:text-blue-600 transition-colors"
+                >
+                  Create Account
+                </button>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setView('landing')}
+                  className="text-xs text-slate-500 hover:text-slate-900 underline underline-offset-4"
+                >
+                  Back to Home
+                </button>
+              </div>
+            </div>
+          </section>
         )}
 
-        {view === 'resume_builder' && (
-          <ResumeBuilder onBack={() => setView('landing')} />
+        {isAuthenticated && view === 'profile' && userEmail && (
+          <ProfilePage
+            key={userScopeKey}
+            profile={userProfile || { email: userEmail }}
+            onBack={() => setView('landing')}
+            onOpenHub={() => setView('preparation_hub')}
+            onProfileUpdated={handleProfileUpdated}
+            onSignOut={handleLogout}
+            isDark={isDark}
+            onToggleTheme={toggleTheme}
+          />
         )}
 
-        {view === 'role_selection' && (
+        {isAuthenticated && view === 'preparation_hub' && (
+          <PreparationHub onBack={() => setView('landing')} onSelectFeature={handleHubSelection} />
+        )}
+
+        {isAuthenticated && view === 'preparation' && (
+          <Preparation
+            onBack={() => setView('preparation_hub')}
+            onStartInterview={proceedToInterview}
+            onRoleChange={setInterviewRole}
+            selectedRole={interviewRole}
+          />
+        )}
+
+        {isAuthenticated && view === 'general_interview' && (
+          <GeneralInterview
+            key={userScopeKey}
+            onBack={() => setView('preparation')}
+            role={interviewRole}
+            jd={selectedJD}
+          />
+        )}
+
+        {isAuthenticated && view === 'hirevue_interview' && (
+          <ComingSoonPage
+            featureName="HireVue Interview"
+            onGoHome={() => setView('landing')}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {isAuthenticated && view === 'quiz' && (
+          <Quiz key={userScopeKey} onBack={() => setView('preparation_hub')} />
+        )}
+
+        {isAuthenticated && view === 'coding_copilot' && (
+          <CodingCopilot key={userScopeKey} onBack={() => setView('preparation')} role={interviewRole} />
+        )}
+
+        {isAuthenticated && view === 'resume_builder' && (
+          <ResumeBuilder key={userScopeKey} onBack={() => setView('landing')} />
+        )}
+
+        {isAuthenticated && view === 'role_selection' && (
           <RoleSelection
+            key={userScopeKey}
             onBack={() => setView('preparation_hub')}
             onSelectRole={(role, jd) => {
               setInterviewRole(role);
               setSelectedJD(jd);
-              setView('preparation');
+              navigateTo('preparation');
             }}
             onSearchBook={(bookTitle) => {
               setLibraryQuery(bookTitle);
@@ -718,15 +824,16 @@ function App() {
           />
         )}
 
-        {view === 'resume_integration' && (
+        {isAuthenticated && view === 'resume_integration' && (
           <ResumeIntegration
+            key={userScopeKey}
             onBack={() => setView('landing')}
             selectedRole={interviewRole}
             selectedJD={selectedJD}
           />
         )}
 
-        {view === 'interview' && (
+        {isAuthenticated && view === 'interview' && (
           <div className="animate-fade-in pt-10 px-4">
             <div className="max-w-4xl mx-auto mb-10 text-center">
               <button
@@ -745,9 +852,10 @@ function App() {
           </div>
         )}
 
-        {view === 'phone_interview' && (
+        {isAuthenticated && view === 'phone_interview' && (
           <div className="bg-slate-50 min-h-[calc(100vh-80px)]">
             <PhoneInterview
+              key={userScopeKey}
               role={interviewRole}
               jd={selectedJD}
               defaultName={userProfile?.full_name || ''}
@@ -757,6 +865,12 @@ function App() {
           </div>
         )}
       </main>
+
+      {!FOOTER_HIDDEN_VIEWS.has(view) && (
+        <SiteFooter
+          onNavigate={navigateTo}
+        />
+      )}
     </div>
   )
 }

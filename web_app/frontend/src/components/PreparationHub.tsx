@@ -10,22 +10,20 @@ const PreparationHub: React.FC<PreparationHubProps> = ({ onSelectFeature, onBack
   const features = [
     {
       id: 'quiz',
-      title: 'Quizs',
-      description: 'Test your knowledge on specific topics with dynamic AI-generated quizzes.',
-      icon: <Brain className="w-8 h-8 text-green-500" />,
-      color: 'bg-green-50',
-      borderColor: 'hover:border-green-500',
-      shadowColor: 'hover:shadow-green-500/10'
+      title: 'Quizzes',
+      description: 'Test your knowledge on technical and behavioral topics with focused quizzes.',
+      icon: <Brain className="w-6 h-6 text-blue-600" />,
+      color: 'bg-blue-50',
+      borderColor: 'hover:border-blue-500',
     },
 
     {
       id: 'coding',
       title: 'Coding Copilot',
-      description: 'Practice coding with a real AI-powered IDE and integrated terminal.',
-      icon: <Code className="w-8 h-8 text-blue-500" />,
-      color: 'bg-blue-50',
-      borderColor: 'hover:border-blue-500',
-      shadowColor: 'hover:shadow-blue-500/10'
+      description: 'Practice coding in an integrated editor with real-time execution and feedback.',
+      icon: <Code className="w-6 h-6 text-orange-600" />,
+      color: 'bg-orange-50',
+      borderColor: 'hover:border-orange-500',
     }
   ];
 
@@ -33,29 +31,29 @@ const PreparationHub: React.FC<PreparationHubProps> = ({ onSelectFeature, onBack
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 animate-fade-in">
       <div className="text-center mb-10 sm:mb-12">
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-3 tracking-tight">Preparation Mode</h1>
-        <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto font-medium">
-          Choose a practice mode to sharpen your skills and get ready for your next big opportunity.
+        <p className="text-sm sm:text-base text-slate-500 max-w-xl mx-auto">
+          Choose a practice workspace to sharpen your technical and problem-solving skills.
         </p>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-6 mb-12">
+      <div className="grid md:grid-cols-2 gap-6 mb-10">
         {features.map((feature) => (
           <button
             key={feature.id}
             onClick={() => onSelectFeature(feature.id as 'quiz' | 'interview' | 'coding')}
-            className={`flex flex-col items-start p-6 sm:p-7 bg-white border border-slate-100 rounded-3xl transition-all duration-300 text-left group elevation-sm ${feature.borderColor} ${feature.shadowColor} hover:shadow-xl`}
+            className={`flex flex-col items-start p-6 sm:p-7 bg-white border border-slate-200 rounded-2xl transition-colors text-left group ${feature.borderColor}`}
           >
-            <div className={`p-3.5 ${feature.color} rounded-2xl mb-4 group-hover:scale-110 transition-transform`}>
+            <div className={`p-3 ${feature.color} rounded-xl mb-4`}>
               {feature.icon}
             </div>
 
             <h3 className="text-lg font-bold text-slate-900 mb-1.5">{feature.title}</h3>
-            <p className="text-sm text-slate-500 font-medium leading-relaxed mb-5">
+            <p className="text-sm text-slate-600 leading-relaxed mb-5">
               {feature.description}
             </p>
 
-            <div className="flex items-center gap-2 text-sm text-slate-900 font-bold group-hover:gap-3 transition-all">
-              <span>Get Started</span>
+            <div className="flex items-center gap-1.5 text-sm text-blue-600 font-semibold group-hover:gap-2.5 transition-all">
+              <span>Open</span>
               <ChevronRight className="w-4 h-4" />
             </div>
           </button>
@@ -65,7 +63,7 @@ const PreparationHub: React.FC<PreparationHubProps> = ({ onSelectFeature, onBack
       <div className="flex justify-center">
         <button
           onClick={onBack}
-          className="text-sm text-slate-400 hover:text-slate-900 font-bold flex items-center gap-2 transition-colors py-2 px-4 rounded-full hover:bg-slate-50"
+          className="text-sm text-slate-500 hover:text-slate-900 font-medium flex items-center gap-2 transition-colors py-2 px-4 rounded-lg"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </button>

@@ -252,7 +252,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
             aria-labelledby="avatar-picker-title"
           >
             <div
-              className="w-full max-w-md bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden"
+              className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">

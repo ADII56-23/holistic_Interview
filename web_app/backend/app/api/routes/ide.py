@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import Dict, List, Optional
 from pydantic import BaseModel
 import subprocess
@@ -12,7 +12,9 @@ import shutil
 import sqlite3
 import urllib.request
 
+from app.api.routes.users import get_current_user
 from app.core.config import settings
+from app.models.database import User
 from app.services.content_analysis import content_analyzer
 
 router = APIRouter()
@@ -415,7 +417,7 @@ def _run_with_installed_runtime(language: str, code: str, stdin: str) -> Dict:
 
 
 @router.get("/runtimes")
-async def get_runtimes():
+async def get_runtimes(current_user: User = Depends(get_current_user)):
     runtimes = _get_available_runtimes()
     return {
         "available": [k for k, v in runtimes.items() if v],
@@ -426,7 +428,10 @@ async def get_runtimes():
 
 
 @router.post("/execute")
-async def ide_execute(request: IDEExecuteRequest):
+async def ide_execute(
+    request: IDEExecuteRequest,
+    current_user: User = Depends(get_current_user),
+):
     lang = (request.language or "python").strip().lower()
     if lang == "c++":
         lang = "cpp"
@@ -441,7 +446,10 @@ async def ide_execute(request: IDEExecuteRequest):
 
 
 @router.post("/chat")
-async def ide_chat(request: IDEChatRequest):
+async def ide_chat(
+    request: IDEChatRequest,
+    current_user: User = Depends(get_current_user),
+):
     try:
         response = await content_analyzer.generate_ide_chat(
             role=request.role,

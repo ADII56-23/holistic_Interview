@@ -696,6 +696,156 @@ class ContentAnalyzer:
             },
         }
 
+    @staticmethod
+    def _polish_bullet_line(line: str) -> str:
+        text = re.sub(r"^[-•*]+\s*", "", (line or "").strip())
+        if not text:
+            return ""
+        text = re.sub(r"^(?:i|we)\s+(?:have\s+)?", "", text, flags=re.I)
+        replacements = [
+            (r"^(?:was\s+)?responsible\s+for\s+", "Owned "),
+            (r"^worked\s+on\s+", "Developed "),
+            (r"^worked\s+with\s+", "Collaborated with "),
+            (r"^helped\s+(?:in|with|to)\s+", "Delivered "),
+            (r"^helped\s+", "Supported "),
+            (r"^made\s+", "Built "),
+            (r"^created\s+", "Engineered "),
+            (r"^used\s+", "Applied "),
+            (r"^did\s+", "Executed "),
+        ]
+        for pat, rep in replacements:
+            updated = re.sub(pat, rep, text, count=1, flags=re.I)
+            if updated != text:
+                text = updated
+                break
+        text = re.sub(r"\s{2,}", " ", text).strip()
+        if text:
+            text = text[0].upper() + text[1:]
+            if text[-1] not in ".!?":
+                text += "."
+        return text
+
+    def _deterministic_ats_polish(
+        self,
+        target_role: str,
+        summary: str,
+        experience: List[Dict[str, Any]],
+        projects: List[Dict[str, Any]],
+        skills: str,
+    ) -> Dict[str, Any]:
+        exp_bullets = [
+            "\n".join(
+                filter(
+                    None,
+                    (self._polish_bullet_line(ln) for ln in str(item.get("bullets") or "").splitlines()),
+                )
+            )
+            for item in experience
+        ]
+        proj_bullets = [
+            "\n".join(
+                filter(
+                    None,
+                    (self._polish_bullet_line(ln) for ln in str(item.get("bullets") or "").splitlines()),
+                )
+            )
+            for item in projects
+        ]
+        clean_summary = re.sub(r"\s{2,}", " ", (summary or "").strip())
+        if clean_summary:
+            clean_summary = re.sub(r"\bI\s+(?:am|have)\s+", "", clean_summary, count=1)
+            clean_summary = clean_summary[0].upper() + clean_summary[1:]
+            if clean_summary[-1] not in ".!?":
+                clean_summary += "."
+        elif target_role.strip() or skills.strip():
+            role_part = target_role.strip() or "Software"
+            skill_list = [s.strip() for s in skills.split(",") if s.strip()][:5]
+            skills_clause = f" with hands-on experience in {', '.join(skill_list)}" if skill_list else ""
+            clean_summary = (
+                f"Results-focused {role_part} candidate{skills_clause}. "
+                "Proven ability to build reliable, maintainable systems and deliver measurable impact in collaborative teams."
+            )
+
+        return {
+            "summary": clean_summary,
+            "experience_bullets": exp_bullets,
+            "project_bullets": proj_bullets,
+            "engine": "ats-rules",
+        }
+
+    async def polish_ats_resume(
+        self,
+        target_role: str,
+        summary: str,
+        experience: List[Dict[str, Any]],
+        projects: List[Dict[str, Any]],
+        skills: str,
+    ) -> Dict[str, Any]:
+        """Polishes summary, experience bullets, and project bullets for ATS readability without dropping entries."""
+        fallback = self._deterministic_ats_polish(target_role, summary, experience, projects, skills)
+        llm = self._get_llm()
+        if not llm:
+            return fallback
+
+        try:
+            from langchain_core.prompts import ChatPromptTemplate
+
+            exp_text = "\n".join(
+                f"[{i}] Role: {e.get('role', '')} | Company: {e.get('company', '')} | Bullets: {e.get('bullets', '')}"
+                for i, e in enumerate(experience)
+            )
+            proj_text = "\n".join(
+                f"[{i}] Name: {p.get('name', '')} | Stack: {p.get('techStack', '')} | Bullets: {p.get('bullets', '')}"
+                for i, p in enumerate(projects)
+            )
+            prompt = ChatPromptTemplate.from_template("""
+You are an ATS Resume Specialist. Rewrite the candidate's summary, work experience bullets, and project bullets into concise, third-person (no "I" or "my"), action-verb-led ATS-friendly English. Preserve EVERY role/project index and NEVER invent fake metrics or jobs.
+
+Target Role: {target_role}
+Skills: {skills}
+Current Summary: {summary}
+Experience:
+{exp_text}
+Projects:
+{proj_text}
+
+Return strictly valid JSON:
+{{
+  "summary": "2-3 concise ATS summary sentences",
+  "experience_bullets": ["newline-separated polished bullets matching experience index 0..N"],
+  "project_bullets": ["newline-separated polished bullets matching project index 0..M"]
+}}
+""")
+            chain = prompt | llm
+            response = await chain.ainvoke({
+                "target_role": target_role or "Target Role",
+                "skills": skills or "",
+                "summary": summary or "(none)",
+                "exp_text": exp_text or "(none)",
+                "proj_text": proj_text or "(none)",
+            })
+            parsed = self._parse_json_response(response.content)
+            if isinstance(parsed, dict) and isinstance(parsed.get("experience_bullets"), list):
+                exp_out = [
+                    str(parsed["experience_bullets"][i]) if i < len(parsed["experience_bullets"]) and str(parsed["experience_bullets"][i]).strip() else fallback["experience_bullets"][i]
+                    for i in range(len(experience))
+                ]
+                proj_raw = parsed.get("project_bullets") if isinstance(parsed.get("project_bullets"), list) else []
+                proj_out = [
+                    str(proj_raw[i]) if i < len(proj_raw) and str(proj_raw[i]).strip() else fallback["project_bullets"][i]
+                    for i in range(len(projects))
+                ]
+                return {
+                    "summary": str(parsed.get("summary") or fallback["summary"]).strip(),
+                    "experience_bullets": exp_out,
+                    "project_bullets": proj_out,
+                    "engine": "ai",
+                }
+        except Exception as e:
+            print(f"ATS resume polish fallback: {e}")
+
+        return fallback
+
     def _get_fallback_quiz(self, topic: str, difficulty: str) -> List[Dict[str, Any]]:
         """Provides realistic static questions if AI generation fails, with randomization."""
         main_topic = topic.split(" - ")[0].split(":")[0].strip()

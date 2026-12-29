@@ -17,6 +17,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { apiUrl } from '../config/api';
+import { getAuthHeaders, getUserStorageScope } from '../utils/userStorage';
 
 export type NoteQuestionType = 'mcq' | 'multi_select' | 'fill_blank' | 'mixed';
 
@@ -40,7 +41,7 @@ export interface SavedQuizRecord {
   created_at?: string | null;
 }
 
-const LOCAL_KEY = 'firstinterview_saved_note_quizzes';
+const LOCAL_KEY_PREFIX = 'firstinterview_saved_note_quizzes_v2_';
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {
@@ -50,9 +51,16 @@ const QUESTION_TYPE_LABELS: Record<string, string> = {
   mixed: 'Mixed',
 };
 
+function getQuizCacheKey(): string {
+  const scope = getUserStorageScope();
+  return scope ? `${LOCAL_KEY_PREFIX}${scope}` : '';
+}
+
 function loadLocalQuizzes(): SavedQuizRecord[] {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY);
+    const key = getQuizCacheKey();
+    if (!key) return [];
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -63,7 +71,9 @@ function loadLocalQuizzes(): SavedQuizRecord[] {
 
 function saveLocalQuizzes(items: SavedQuizRecord[]) {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+    const key = getQuizCacheKey();
+    if (!key) return;
+    localStorage.setItem(key, JSON.stringify(items));
   } catch {
     // ignore storage quota errors
   }
@@ -277,7 +287,9 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
     }
 
     if (initialShareCode) {
-      fetch(apiUrl(`/api/v1/questions/shared/${encodeURIComponent(initialShareCode)}`))
+      fetch(apiUrl(`/api/v1/questions/shared/${encodeURIComponent(initialShareCode)}`), {
+        headers: getAuthHeaders(),
+      })
         .then((res) => (res.ok ? res.json() : null))
         .then((item: SavedQuizRecord | null) => {
           if (item && Array.isArray(item.questions) && item.questions.length > 0) {
@@ -345,6 +357,7 @@ const NotesQuiz: React.FC<NotesQuizProps> = ({ initialShareCode, onBack }) => {
 
       const res = await fetch(apiUrl('/api/v1/questions/generate-from-file'), {
         method: 'POST',
+        headers: getAuthHeaders(),
         body: formData,
       });
 

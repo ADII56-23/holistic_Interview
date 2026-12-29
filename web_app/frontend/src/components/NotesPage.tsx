@@ -4,7 +4,11 @@ import {
   Upload,
   FileText,
   Download,
-  Eye,
+  ExternalLink,
+  BookOpen,
+  Bookmark,
+  Copy,
+  Check,
   Trash2,
   ShieldCheck,
   ShieldAlert,
@@ -47,6 +51,42 @@ interface NotesPageProps {
 }
 
 const NOTES_CACHE_KEY = 'firstinterview_notes_cache_v1';
+const BOOKMARKS_KEY = 'firstinterview_note_bookmarks_v1';
+const READ_NOTES_KEY = 'firstinterview_note_read_v1';
+
+function readIdSet(key: string): string[] {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveIdSet(key: string, ids: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function highlightText(content: string, term: string): React.ReactNode {
+  const clean = term.trim();
+  if (!clean) return content;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = content.split(new RegExp(`(${escaped})`, 'gi'));
+  return parts.map((part, idx) =>
+    part.toLowerCase() === clean.toLowerCase() ? (
+      <mark key={idx} className="bg-amber-200 text-slate-900 px-0.5 rounded">
+        {part}
+      </mark>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
 
 const SUBJECTS = [
   'All',
@@ -96,6 +136,18 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
   const [fetchError, setFetchError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('All');
+  const [onlySaved, setOnlySaved] = useState(false);
+
+  // Interactive reader & progress state
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => readIdSet(BOOKMARKS_KEY));
+  const [readIds, setReadIds] = useState<string[]>(() => readIdSet(READ_NOTES_KEY));
+  const [readerNote, setReaderNote] = useState<CommunityNoteRecord | null>(null);
+  const [readerText, setReaderText] = useState('');
+  const [readerLoading, setReaderLoading] = useState(false);
+  const [readerMode, setReaderMode] = useState<'text' | 'document'>('text');
+  const [readerFind, setReaderFind] = useState('');
+  const [readerFontSize, setReaderFontSize] = useState<14 | 16 | 18>(16);
+  const [copiedText, setCopiedText] = useState(false);
 
   // Upload panel state
   const [showUpload, setShowUpload] = useState(false);
@@ -315,8 +367,63 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
     }
   };
 
+  const toggleBookmark = (noteId: string) => {
+    setBookmarkedIds((prev) => {
+      const next = prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId];
+      saveIdSet(BOOKMARKS_KEY, next);
+      return next;
+    });
+  };
+
+  const toggleReadDone = (noteId: string) => {
+    setReadIds((prev) => {
+      const next = prev.includes(noteId) ? prev.filter((id) => id !== noteId) : [...prev, noteId];
+      saveIdSet(READ_NOTES_KEY, next);
+      return next;
+    });
+  };
+
+  const openNoteReader = async (note: CommunityNoteRecord) => {
+    setReaderNote(note);
+    setReaderText(note.excerpt || note.description || '');
+    setReaderFind('');
+    setCopiedText(false);
+    setReaderMode(note.file_type.toLowerCase() === 'pdf' ? 'document' : 'text');
+    setReaderLoading(true);
+    try {
+      const res = await fetch(apiUrl(`/api/v1/notes/${note.id}`));
+      if (res.ok) {
+        const full = await res.json();
+        const text = (full?.preview_text || full?.excerpt || note.description || '').trim();
+        setReaderText(text);
+        if (note.file_type.toLowerCase() !== 'pdf' || !full?.preview_text) {
+          setReaderMode(note.file_type.toLowerCase() === 'pdf' ? 'document' : 'text');
+        }
+      }
+    } catch {
+      // keep fallback excerpt
+    } finally {
+      setReaderLoading(false);
+    }
+  };
+
+  const handleCopyReaderText = async () => {
+    if (!readerText.trim()) return;
+    try {
+      await navigator.clipboard.writeText(readerText);
+      setCopiedText(true);
+      window.setTimeout(() => setCopiedText(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const displayedNotes = onlySaved
+    ? notes.filter((n) => bookmarkedIds.includes(n.id))
+    : notes;
+
   return (
-    <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-12 animate-fade-in font-sans">
+    <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 sm:py-16 animate-fade-in font-sans">
       {/* Review Status Popup Modal */}
       {reviewPopup && (
         <div
@@ -328,13 +435,12 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
             className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 sm:p-7 text-center space-y-4 animate-fade-in"
           >
             <div
-              className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${
-                reviewPopup.status === 'pending'
-                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                  : reviewPopup.status === 'approved'
-                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
-                    : 'bg-red-50 text-red-600 border border-red-200'
-              }`}
+              className={`w-12 h-12 rounded-full flex items-center justify-center mx-auto ${reviewPopup.status === 'pending'
+                ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                : reviewPopup.status === 'approved'
+                  ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                  : 'bg-red-50 text-red-600 border border-red-200'
+                }`}
             >
               {reviewPopup.status === 'pending' ? (
                 <Clock className="w-6 h-6" />
@@ -443,105 +549,104 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
               AI Safety Review Enabled
             </div>
 
-          {uploadError && (
-            <div className="px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-700">
-              {uploadError}
-            </div>
-          )}
-
-          {/* File picker */}
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-xl px-5 py-7 text-center cursor-pointer transition-colors ${
-              file
-                ? 'border-emerald-300 bg-emerald-50/40'
-                : 'border-slate-200 hover:border-slate-400 hover:bg-slate-50/60'
-            }`}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.docx,.txt,.md"
-              className="hidden"
-              onChange={(e) => handleFilePick(e.target.files?.[0] || null)}
-            />
-            {file ? (
-              <div className="flex flex-col items-center gap-1.5">
-                <FileText className="w-6 h-6 text-emerald-700" />
-                <p className="text-sm font-semibold text-slate-900">{file.name}</p>
-                <p className="text-xs text-slate-500">{formatBytes(file.size)} · Click to replace</p>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center gap-2">
-                <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600">
-                  <Upload className="w-5 h-5" />
-                </div>
-                <p className="text-sm font-medium text-slate-700">
-                  Choose a PDF, Word (.docx), or text note to upload
-                </p>
-                <p className="text-xs text-slate-400">Max 250 MB · Content must be safe and educational</p>
+            {uploadError && (
+              <div className="px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-700">
+                {uploadError}
               </div>
             )}
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Note Title
-              </label>
+            {/* File picker */}
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className={`border-2 border-dashed rounded-xl px-5 py-7 text-center cursor-pointer transition-colors ${file
+                ? 'border-emerald-300 bg-emerald-50/40'
+                : 'border-slate-200 hover:border-slate-400 hover:bg-slate-50/60'
+                }`}
+            >
               <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. DBMS Normalization & Indexing Cheat Sheet"
-                className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.txt,.md"
+                className="hidden"
+                onChange={(e) => handleFilePick(e.target.files?.[0] || null)}
               />
+              {file ? (
+                <div className="flex flex-col items-center gap-1.5">
+                  <FileText className="w-6 h-6 text-emerald-700" />
+                  <p className="text-sm font-semibold text-slate-900">{file.name}</p>
+                  <p className="text-xs text-slate-500">{formatBytes(file.size)} · Click to replace</p>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="w-11 h-11 rounded-2xl bg-orange-50 border border-orange-200/80 flex items-center justify-center text-orange-600">
+                    <Upload className="w-5 h-5" />
+                  </div>
+                  <p className="text-sm font-medium text-slate-700">
+                    Choose a PDF, Word (.docx), or text note to upload
+                  </p>
+                  <p className="text-xs text-slate-400">Max 250 MB · Content must be safe and educational</p>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Subject
-              </label>
-              <select
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900"
-              >
-                {SUBJECTS.filter((s) => s !== 'All').map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Note Title
+                </label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. DBMS Normalization & Indexing Cheat Sheet"
+                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                />
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Short Description <span className="text-slate-400 font-normal">(Optional)</span>
-              </label>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="What topics are covered in this note?"
-                className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
-              />
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Subject
+                </label>
+                <select
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900"
+                >
+                  {SUBJECTS.filter((s) => s !== 'All').map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Your Name <span className="text-slate-400 font-normal">(Optional)</span>
-              </label>
-              <input
-                type="text"
-                value={authorName}
-                onChange={(e) => setAuthorName(e.target.value)}
-                placeholder="Anonymous"
-                className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Short Description <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="What topics are covered in this note?"
+                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Your Name <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={authorName}
+                  onChange={(e) => setAuthorName(e.target.value)}
+                  placeholder="Anonymous"
+                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900"
+                />
+              </div>
             </div>
-          </div>
 
             <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
               <button
@@ -565,30 +670,245 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
         </div>
       )}
 
+      {/* Interactive Note Reader Modal */}
+      {readerNote && (
+        <div
+          className="fixed inset-0 z-[115] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setReaderNote(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl h-[88vh] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-fade-in"
+          >
+            {/* Reader Top Bar */}
+            <div className="px-5 sm:px-7 py-4 border-b border-slate-200 flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/70 text-blue-700 font-bold uppercase">
+                    {readerNote.file_type}
+                  </span>
+                  <span className="font-semibold text-slate-600">{readerNote.subject}</span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-slate-500">{readerNote.author_name}</span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-slate-400">{formatBytes(readerNote.file_size)}</span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug truncate">
+                  {readerNote.title}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => toggleBookmark(readerNote.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                    bookmarkedIds.includes(readerNote.id)
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-slate-200 text-slate-600 hover:border-blue-400'
+                  }`}
+                >
+                  <Bookmark className={`w-3.5 h-3.5 ${bookmarkedIds.includes(readerNote.id) ? 'fill-current' : ''}`} />
+                  {bookmarkedIds.includes(readerNote.id) ? 'Saved' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleReadDone(readerNote.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                    readIds.includes(readerNote.id)
+                      ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-200 text-slate-600 hover:border-emerald-400'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {readIds.includes(readerNote.id) ? 'Read' : 'Mark Read'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReaderNote(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                  aria-label="Close reader"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive Controls Toolbar */}
+            <div className="px-5 sm:px-7 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReaderMode('text')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    readerMode === 'text'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Text Reader
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReaderMode('document')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    readerMode === 'document'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Document View
+                </button>
+              </div>
+
+              {readerMode === 'text' && (
+                <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={readerFind}
+                      onChange={(e) => setReaderFind(e.target.value)}
+                      placeholder="Find in note..."
+                      className="h-8 w-36 sm:w-48 pl-8 pr-2.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                  <div className="inline-flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setReaderFontSize((s) => (s === 18 ? 16 : 14))}
+                      className="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 border-r border-slate-200"
+                      title="Smaller text"
+                    >
+                      A-
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReaderFontSize((s) => (s === 14 ? 16 : 18))}
+                      className="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      title="Larger text"
+                    >
+                      A+
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyReaderText()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {copiedText ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedText ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <a
+                  href={apiUrl(`/api/v1/notes/${readerNote.id}/view`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  New Tab
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleDownload(readerNote)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download
+                </button>
+              </div>
+            </div>
+
+            {/* Reader Content Body */}
+            <div className="flex-1 overflow-y-auto bg-white">
+              {readerMode === 'document' ? (
+                <iframe
+                  title={readerNote.title}
+                  src={apiUrl(`/api/v1/notes/${readerNote.id}/view`)}
+                  className="w-full h-full border-0 bg-white"
+                />
+              ) : readerLoading ? (
+                <div className="h-full flex flex-col items-center justify-center p-10 text-slate-500">
+                  <Loader2 className="w-6 h-6 animate-spin mb-2" />
+                  <span className="text-sm">Loading note text...</span>
+                </div>
+              ) : (
+                <div className="max-w-3xl mx-auto px-6 sm:px-10 py-8 space-y-5">
+                  {readerNote.description && (
+                    <p className="text-sm text-slate-500 italic border-l-2 border-blue-500 pl-4 py-0.5">
+                      {readerNote.description}
+                    </p>
+                  )}
+                  {readerText ? (
+                    <div
+                      className="whitespace-pre-wrap text-slate-800 leading-relaxed font-sans"
+                      style={{ fontSize: `${readerFontSize}px` }}
+                    >
+                      {highlightText(readerText, readerFind)}
+                    </div>
+                  ) : (
+                    <div className="py-12 text-center space-y-3">
+                      <p className="text-sm text-slate-500">
+                        This file has no plain extracted text preview (for example, a scanned PDF). Switch to Document View to read it inline.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setReaderMode('document')}
+                        className="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                      >
+                        Open Document View
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Search + Subject Filters */}
-      <div className="space-y-4 mb-8">
-        <div className="relative max-w-xl">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search approved notes by title, topic, or author..."
-            className="w-full h-11 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
-          />
+      <div className="space-y-5 mb-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="relative flex-1 max-w-xl">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search approved notes by title, topic, or author..."
+              className="w-full h-11 pl-10 pr-4 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setOnlySaved((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-4 h-11 rounded-xl border text-xs font-semibold transition-colors shrink-0 ${
+              onlySaved
+                ? 'border-blue-600 bg-blue-50 text-blue-700'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-blue-400'
+            }`}
+          >
+            <Bookmark className={`w-3.5 h-3.5 ${onlySaved ? 'fill-current' : ''}`} />
+            Saved ({bookmarkedIds.length})
+          </button>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           {SUBJECTS.map((subj) => (
             <button
               key={subj}
               type="button"
               onClick={() => setSelectedSubject(subj)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                selectedSubject === subj
-                  ? 'bg-blue-600 border-blue-600 text-white'
-                  : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-600'
-              }`}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${selectedSubject === subj
+                ? 'bg-blue-600 border-blue-600 text-white'
+                : 'bg-white border-slate-200 text-slate-600 hover:border-blue-400 hover:text-blue-600'
+                }`}
             >
               {subj}
             </button>
@@ -598,74 +918,106 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
 
       {/* Notes Feed */}
       {fetchError && (
-        <div className="mb-6 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+        <div className="mb-8 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
           {fetchError}
         </div>
       )}
 
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center">
+        <div className="py-24 flex flex-col items-center justify-center">
           <Loader2 className="w-7 h-7 text-slate-600 animate-spin mb-3" />
           <p className="text-sm text-slate-500">Loading approved notes...</p>
         </div>
-      ) : notes.length === 0 ? (
-        <div className="py-16 px-6 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 space-y-3">
+      ) : displayedNotes.length === 0 ? (
+        <div className="py-20 px-6 text-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200 space-y-3">
           <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">No approved notes found yet</p>
-          <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
-            Be the first to share a helpful PDF, Word, or text study note with the community.
+          <p className="text-sm font-semibold text-slate-700">
+            {onlySaved ? 'No saved notes yet' : 'No approved notes found yet'}
           </p>
-          <button
-            type="button"
-            onClick={() => setShowUpload(true)}
-            className="inline-flex items-center gap-1.5 px-5 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-slate-800 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Upload Note
-          </button>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
+            {onlySaved
+              ? 'Open any note and click Save to bookmark it for quick review.'
+              : 'Be the first to share a helpful PDF, Word, or text study note with the community.'}
+          </p>
+          {!onlySaved && (
+            <button
+              type="button"
+              onClick={() => setShowUpload(true)}
+              className="inline-flex items-center gap-1.5 px-5 py-2 bg-slate-900 text-white rounded-full text-xs font-semibold hover:bg-slate-800 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Upload Note
+            </button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {notes.map((note) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+          {displayedNotes.map((note) => {
             const isOwner = Boolean(currentUserId && note.user_id && note.user_id === currentUserId);
+            const isSaved = bookmarkedIds.includes(note.id);
+            const isRead = readIds.includes(note.id);
             return (
               <article
                 key={note.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:border-blue-400 hover:shadow-sm transition-all"
+                className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 flex flex-col justify-between gap-6 hover:border-blue-400 transition-colors"
               >
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200/70 text-blue-700 font-bold uppercase">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-2.5 py-0.5 rounded-md bg-blue-50 border border-blue-200/70 text-blue-700 font-bold uppercase">
                         {note.file_type}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600 font-medium truncate">
+                      <span className="px-2.5 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600 font-medium truncate">
                         {note.subject}
                       </span>
                     </div>
-                    <span
-                      title={note.moderation_reason || 'Approved by AI review'}
-                      className="inline-flex items-center gap-1 text-emerald-700 font-semibold shrink-0"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      Verified
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isRead ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Read
+                        </span>
+                      ) : (
+                        <span
+                          title={note.moderation_reason || 'Approved by AI review'}
+                          className="inline-flex items-center gap-1 text-emerald-700 font-semibold"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Verified
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => toggleBookmark(note.id)}
+                        title={isSaved ? 'Remove bookmark' : 'Save note'}
+                        aria-label={isSaved ? 'Remove bookmark' : 'Save note'}
+                        className={`p-1 rounded-md transition-colors ${
+                          isSaved ? 'text-blue-600' : 'text-slate-300 hover:text-slate-600'
+                        }`}
+                      >
+                        <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                      </button>
+                    </div>
                   </div>
 
-                  <div>
-                    <h3 className="text-[15px] font-bold text-slate-900 leading-snug line-clamp-2">
+                  <button
+                    type="button"
+                    onClick={() => void openNoteReader(note)}
+                    className="text-left w-full group space-y-2"
+                  >
+                    <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors leading-snug line-clamp-2">
                       {note.title}
                     </h3>
-                    <p className="text-xs text-slate-500 leading-relaxed mt-1.5 line-clamp-3">
+                    <p className="text-[13px] text-slate-500 leading-relaxed line-clamp-3">
                       {note.description || note.excerpt}
                     </p>
-                  </div>
+                  </button>
                 </div>
 
-                <div className="space-y-3 pt-3 border-t border-slate-100">
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <User className="w-3 h-3 shrink-0" />
+                <div className="space-y-4 pt-4 border-t border-slate-100">
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <User className="w-3.5 h-3.5 shrink-0" />
                       {note.author_name}
                     </span>
                     <span className="shrink-0">
@@ -674,29 +1026,39 @@ const NotesPage: React.FC<NotesPageProps> = ({ defaultAuthorName = '', currentUs
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void openNoteReader(note)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      Read
+                    </button>
                     <a
                       href={apiUrl(`/api/v1/notes/${note.id}/view`)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 transition-colors"
+                      title="Open original file in new tab"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-600 transition-colors"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <ExternalLink className="w-3.5 h-3.5" />
                       Preview
                     </a>
                     <button
                       type="button"
                       onClick={() => handleDownload(note)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
+                      title="Download note"
+                      aria-label="Download note"
+                      className="p-2.5 rounded-xl border border-slate-200 text-slate-700 hover:border-blue-400 hover:text-blue-600 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
-                      Download
                     </button>
                     {isOwner && (
                       <button
                         type="button"
                         onClick={() => void handleDelete(note.id)}
-                        className="p-2 rounded-lg border border-slate-200 text-slate-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
+                        className="p-2.5 rounded-xl border border-slate-200 text-slate-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
                         title="Delete your note"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

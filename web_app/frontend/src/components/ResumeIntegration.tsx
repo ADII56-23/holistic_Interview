@@ -9,6 +9,7 @@ import {
   Briefcase,
 } from 'lucide-react';
 import { API_BASE_URL, apiUrl } from '../config/api';
+import { getAuthHeaders } from '../utils/userStorage';
 
 interface ResumeIntegrationProps {
   onBack: () => void;
@@ -56,6 +57,7 @@ const ResumeIntegration: React.FC<ResumeIntegrationProps> = ({
 
       const response = await fetch(apiUrl('/api/v1/resumes/analyze-match'), {
         method: 'POST',
+        headers: getAuthHeaders(),
         body: formData,
       });
 

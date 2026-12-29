@@ -109,6 +109,7 @@ async def generate_quiz_from_file(
     question_type: str = Form("mixed"),
     difficulty: str = Form("Intermediate"),
     user_comment: str = Form(""),
+    current_user: User = Depends(get_current_user),
 ):
     content = await file.read()
     if not content:
@@ -144,19 +145,18 @@ async def generate_quiz_from_file(
 def save_quiz(
     payload: SaveQuizRequest,
     db: Session = Depends(get_db),
-    authorization: Optional[str] = Header(default=None),
+    current_user: User = Depends(get_current_user),
 ):
     if not payload.questions:
         raise HTTPException(status_code=400, detail="Cannot save an empty quiz.")
 
-    user = _optional_user(db, authorization)
     share_code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
     while db.query(SavedQuiz).filter(SavedQuiz.share_code == share_code).first():
         share_code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
 
     item = SavedQuiz(
         share_code=share_code,
-        user_id=user.id if user else None,
+        user_id=current_user.id,
         title=(payload.title or "Untitled Quiz").strip(),
         source_name=payload.source_name,
         question_type=payload.question_type,
@@ -184,7 +184,11 @@ def list_saved_quizzes(
 
 
 @router.get("/shared/{share_code}")
-def get_shared_quiz(share_code: str, db: Session = Depends(get_db)):
+def get_shared_quiz(
+    share_code: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     item = db.query(SavedQuiz).filter(SavedQuiz.share_code == share_code).first()
     if not item:
         raise HTTPException(status_code=404, detail="Shared quiz not found.")
@@ -210,7 +214,10 @@ def delete_saved_quiz(
 
 
 @router.post("/generate-from-jd", response_model=List[QuestionSchema])
-async def generate_from_jd(request: JDRequest):
+async def generate_from_jd(
+    request: JDRequest,
+    current_user: User = Depends(get_current_user),
+):
     try:
         questions = await content_analyzer.generate_from_jd(request.jd_text)
         return questions
@@ -219,7 +226,10 @@ async def generate_from_jd(request: JDRequest):
 
 
 @router.post("/role-documentation")
-async def generate_role_documentation(data: Dict[str, str]):
+async def generate_role_documentation(
+    data: Dict[str, str],
+    current_user: User = Depends(get_current_user),
+):
     role_title = (data.get("role_title") or "Custom Role").strip()
     jd_text = (data.get("jd_text") or "").strip()
     if len(jd_text) < 20:
@@ -231,7 +241,10 @@ async def generate_role_documentation(data: Dict[str, str]):
 
 
 @router.post("/generate-personalized", response_model=List[QuestionSchema])
-async def generate_personalized(request: PersonalizedRequest):
+async def generate_personalized(
+    request: PersonalizedRequest,
+    current_user: User = Depends(get_current_user),
+):
     try:
         questions = await content_analyzer.generate_personalized(request.jd_text, request.resume_text)
         return questions
@@ -240,7 +253,11 @@ async def generate_personalized(request: PersonalizedRequest):
 
 
 @router.post("/generate-quiz")
-async def generate_quiz(topic: str, difficulty: str = "Intermediate"):
+async def generate_quiz(
+    topic: str,
+    difficulty: str = "Intermediate",
+    current_user: User = Depends(get_current_user),
+):
     try:
         questions = await content_analyzer.generate_quiz(topic, difficulty)
         return {"questions": questions}
@@ -249,7 +266,10 @@ async def generate_quiz(topic: str, difficulty: str = "Intermediate"):
 
 
 @router.post("/generate-interview")
-async def generate_interview(role: str):
+async def generate_interview(
+    role: str,
+    current_user: User = Depends(get_current_user),
+):
     try:
         questions = await content_analyzer.generate_interview_questions(role)
         return {"questions": questions}
@@ -258,7 +278,10 @@ async def generate_interview(role: str):
 
 
 @router.post("/analyze-answer")
-async def analyze_answer(data: Dict[str, str]):
+async def analyze_answer(
+    data: Dict[str, str],
+    current_user: User = Depends(get_current_user),
+):
     try:
         feedback = await content_analyzer.analyze_content(data.get("answer", ""), data.get("question", ""))
         return feedback
@@ -285,7 +308,10 @@ async def get_tutorial(language: str):
 
 
 @router.post("/analyze-session")
-async def analyze_session(data: Dict[str, Any]):
+async def analyze_session(
+    data: Dict[str, Any],
+    current_user: User = Depends(get_current_user),
+):
     try:
         feedback = await content_analyzer.generate_interview_feedback(
             role=data.get("role", "Software Engineer"),

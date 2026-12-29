@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Editor from '@monaco-editor/react';
 import axios from 'axios';
 import { apiUrl } from '../config/api';
+import { getAuthHeaders, getUserStorageScope } from '../utils/userStorage';
 import {
   Terminal as TerminalIcon,
   Send,
   Play,
-  Sparkles,
+  Bot,
   Settings,
   ChevronDown,
   FileCode,
@@ -375,13 +376,20 @@ const LANGUAGES: LanguageMeta[] = [
   },
 ];
 
-const STORAGE_KEY_PREFIX = 'firstinterview_ide_v2_';
+const STORAGE_KEY_PREFIX = 'firstinterview_ide_v3_';
 const LAST_LANGUAGE_KEY = 'firstinterview_ide_last_language';
 const AUTOSAVE_KEY = 'firstinterview_ide_autosave';
 
+function getScopedIdeKey(baseKey: string): string {
+  const scope = getUserStorageScope();
+  return scope ? `${baseKey}_${scope}` : '';
+}
+
 function getInitialLanguage(): SupportedLanguage {
   try {
-    const saved = localStorage.getItem(LAST_LANGUAGE_KEY);
+    const key = getScopedIdeKey(LAST_LANGUAGE_KEY);
+    if (!key) return 'python';
+    const saved = localStorage.getItem(key);
     if (saved && LANGUAGES.some((l) => l.id === saved)) {
       return saved as SupportedLanguage;
     }
@@ -394,7 +402,9 @@ function getInitialLanguage(): SupportedLanguage {
 function loadFilesForLanguage(lang: SupportedLanguage): IDEFile[] {
   const meta = LANGUAGES.find((l) => l.id === lang) || LANGUAGES[0];
   try {
-    const saved = localStorage.getItem(`${STORAGE_KEY_PREFIX}${lang}`);
+    const key = getScopedIdeKey(`${STORAGE_KEY_PREFIX}${lang}`);
+    if (!key) return [{ id: 'file-1', name: meta.defaultFile, content: meta.defaultCode }];
+    const saved = localStorage.getItem(key);
     if (saved) {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -441,7 +451,8 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
   const [activeFileId, setActiveFileId] = useState<string>(() => files[0]?.id || 'file-1');
   const [autoSave, setAutoSave] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(AUTOSAVE_KEY) === 'true';
+      const key = getScopedIdeKey(AUTOSAVE_KEY);
+      return key ? localStorage.getItem(key) === 'true' : false;
     } catch {
       return false;
     }
@@ -473,7 +484,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
   const [availableRuntimes, setAvailableRuntimes] = useState<string[] | undefined>(undefined);
 
   useEffect(() => {
-    fetch(apiUrl('/api/v1/ide/runtimes'))
+    fetch(apiUrl('/api/v1/ide/runtimes'), { headers: getAuthHeaders() })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (Array.isArray(data?.available)) {
@@ -520,7 +531,9 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
 
   const persistWorkspace = useCallback((lang: SupportedLanguage, workspaceFiles: IDEFile[]) => {
     try {
-      localStorage.setItem(`${STORAGE_KEY_PREFIX}${lang}`, JSON.stringify(workspaceFiles));
+      const key = getScopedIdeKey(`${STORAGE_KEY_PREFIX}${lang}`);
+      if (!key) return false;
+      localStorage.setItem(key, JSON.stringify(workspaceFiles));
       const now = new Date();
       setLastSavedLabel(
         now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -535,10 +548,11 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
-  // Keep selected language remembered across visits
+  // Keep selected language remembered per user across visits
   useEffect(() => {
     try {
-      localStorage.setItem(LAST_LANGUAGE_KEY, language);
+      const key = getScopedIdeKey(LAST_LANGUAGE_KEY);
+      if (key) localStorage.setItem(key, language);
     } catch {
       // ignore
     }
@@ -593,7 +607,8 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
     }
 
     try {
-      localStorage.setItem(LAST_LANGUAGE_KEY, nextLang);
+      const key = getScopedIdeKey(LAST_LANGUAGE_KEY);
+      if (key) localStorage.setItem(key, nextLang);
     } catch {
       // ignore
     }
@@ -680,7 +695,8 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
   const toggleAutoSave = (checked: boolean) => {
     setAutoSave(checked);
     try {
-      localStorage.setItem(AUTOSAVE_KEY, String(checked));
+      const key = getScopedIdeKey(AUTOSAVE_KEY);
+      if (key) localStorage.setItem(key, String(checked));
     } catch {
       // ignore
     }
@@ -746,12 +762,16 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
     }
 
     try {
-      const response = await axios.post(apiUrl('/api/v1/ide/execute'), {
-        language,
-        code: activeFile.content,
-        stdin,
-        filename: activeFile.name,
-      });
+      const response = await axios.post(
+        apiUrl('/api/v1/ide/execute'),
+        {
+          language,
+          code: activeFile.content,
+          stdin,
+          filename: activeFile.name,
+        },
+        { headers: getAuthHeaders() }
+      );
 
       const data = response.data || {};
       const out = data.stdout || '';
@@ -822,13 +842,17 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
       : prompt;
 
     try {
-      const response = await axios.post(apiUrl('/api/v1/ide/chat'), {
-        role,
-        language: currentLang.label,
-        code: activeFile?.content || '',
-        chat_input: contextPrompt,
-        history: messages.slice(1).map((m) => ({ role: m.role, content: m.content })),
-      });
+      const response = await axios.post(
+        apiUrl('/api/v1/ide/chat'),
+        {
+          role,
+          language: currentLang.label,
+          code: activeFile?.content || '',
+          chat_input: contextPrompt,
+          history: messages.slice(1).map((m) => ({ role: m.role, content: m.content })),
+        },
+        { headers: getAuthHeaders() }
+      );
       setMessages((prev) => [
         ...prev,
         {
@@ -899,14 +923,14 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
           <button
             type="button"
             onClick={() => setRightTab('ai')}
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-md text-xs sm:text-[13px] font-bold transition-all active:scale-95 shrink-0 ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-[13px] font-semibold transition-colors shrink-0 ${
               rightTab === 'ai'
-                ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
+                ? 'bg-emerald-600 text-white'
                 : 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>AI</span>
+            <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span>Assistant</span>
           </button>
 
           {/* Language Selector (opens OneCompiler-style modal) */}
@@ -1385,8 +1409,8 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
                       : `${textMuted} ${hoverItem}`
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                  AI Agent
+                  <Bot className="w-3.5 h-3.5 text-emerald-400" />
+                  Assistant
                 </button>
               </div>
 

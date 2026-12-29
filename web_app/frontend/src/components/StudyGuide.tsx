@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, Code2, Sparkles, MessageSquare, Share2, Printer } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronRight, Code2, Loader2, MessageSquare, Share2, Printer } from 'lucide-react';
 import { apiUrl } from '../config/api';
 
 interface Topic {
@@ -44,12 +44,9 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center">
-        <div className="relative">
-          <div className="w-20 h-20 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
-          <Sparkles className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-blue-500 w-8 h-8 animate-pulse" />
-        </div>
-        <h2 className="text-3xl font-black text-slate-900 mt-8 mb-2">Curating Study Materials</h2>
-        <p className="text-slate-500 font-medium max-w-md">Our AI is fetching the best concepts, examples, and best practices for {language}...</p>
+        <Loader2 className="w-8 h-8 text-blue-600 animate-spin mb-5" />
+        <h2 className="text-2xl font-bold text-slate-900 mb-2">Loading Study Guide</h2>
+        <p className="text-sm text-slate-500 max-w-md">Fetching concepts, examples, and review notes for {language}...</p>
       </div>
     );
   }
@@ -116,14 +113,13 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
           ))}
         </div>
 
-        <div className="mt-auto p-8 border-t border-slate-100 sticky bottom-0 bg-white">
-          <div className="p-6 bg-slate-900 rounded-[2rem] text-white overflow-hidden relative group cursor-pointer">
-            <Sparkles className="absolute -top-4 -right-4 w-24 h-24 text-white/5 group-hover:scale-110 transition-transform" />
-            <h4 className="font-black mb-2 relative z-10">Ready for Quiz?</h4>
-            <p className="text-[10px] text-slate-400 font-medium mb-4 relative z-10 leading-relaxed">Test your understanding with AI questions.</p>
+        <div className="mt-auto p-6 border-t border-slate-100 sticky bottom-0 bg-white">
+          <div className="p-5 bg-slate-900 rounded-xl text-white">
+            <h4 className="font-bold text-sm mb-1.5">Ready for Quiz?</h4>
+            <p className="text-xs text-slate-400 mb-4 leading-relaxed">Test your understanding with focused questions.</p>
             <button
               onClick={onBack}
-              className="w-full py-2 bg-white text-slate-900 rounded-full text-xs font-black hover:bg-blue-50 transition-colors relative z-10"
+              className="w-full py-2 bg-white text-slate-900 rounded-lg text-xs font-semibold hover:bg-slate-100 transition-colors"
             >
               Take Quiz
             </button>
@@ -174,42 +170,29 @@ const StudyGuide: React.FC<StudyGuideProps> = ({ language, onBack }) => {
               {data.introduction}
             </p>
 
-            <div className="bg-white rounded-2xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-12 border border-slate-100 shadow-xl shadow-slate-200/20 mb-10 sm:mb-12 relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
-                <BookOpen className="w-64 h-64" />
+            <div className="bg-white rounded-2xl p-6 sm:p-8 lg:p-10 border border-slate-200 mb-10 sm:mb-12">
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-7 h-7 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center font-bold text-sm shrink-0">
+                  {activeTopicIdx + 1}
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 m-0 leading-tight">
+                  {data.topics[activeTopicIdx].title}
+                </h2>
               </div>
 
-              <div className="relative z-10">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center font-black shrink-0">
-                    {activeTopicIdx + 1}
-                  </div>
-                  <h2 className="text-xl sm:text-3xl font-black text-slate-900 m-0 leading-tight">
-                    {data.topics[activeTopicIdx].title}
-                  </h2>
+              <p className="text-base text-slate-600 leading-relaxed mb-8">
+                {data.topics[activeTopicIdx].content}
+              </p>
+
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <Code2 className="w-4 h-4" />
+                  Code Example
                 </div>
-
-                <p className="text-base sm:text-xl text-slate-600 leading-relaxed mb-8 sm:mb-10">
-                  {data.topics[activeTopicIdx].content}
-                </p>
-
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-black text-slate-400 uppercase tracking-widest">
-                      <Code2 className="w-4 h-4" />
-                      Live Example
-                    </div>
-                    <div className="flex gap-2">
-                      <div className="w-2 h-2 rounded-full bg-red-400"></div>
-                      <div className="w-2 h-2 rounded-full bg-amber-400"></div>
-                      <div className="w-2 h-2 rounded-full bg-green-400"></div>
-                    </div>
-                  </div>
-                  <div className="bg-slate-900 rounded-2xl p-6 lg:p-8 font-mono text-sm leading-relaxed text-blue-100 shadow-2xl elevation-md">
-                    <pre className="overflow-x-auto scrollbar-thin">
-                      <code>{data.topics[activeTopicIdx].example}</code>
-                    </pre>
-                  </div>
+                <div className="bg-slate-900 rounded-xl p-5 lg:p-6 font-mono text-sm leading-relaxed text-slate-100">
+                  <pre className="overflow-x-auto scrollbar-thin">
+                    <code>{data.topics[activeTopicIdx].example}</code>
+                  </pre>
                 </div>
               </div>
             </div>

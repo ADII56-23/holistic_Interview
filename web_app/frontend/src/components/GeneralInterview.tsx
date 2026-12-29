@@ -9,6 +9,7 @@ import {
 } from '../utils/liveMetrics';
 import { SPEECH_LANGUAGE_OPTIONS, useLiveSpeech } from '../utils/useLiveSpeech';
 import { apiUrl } from '../config/api';
+import { getAuthHeaders } from '../utils/userStorage';
 
 
 interface GeneralInterviewProps {
@@ -41,7 +42,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         try {
           const response = await fetch(apiUrl('/api/v1/questions/generate-from-jd'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ jd_text: jd })
           });
           if (response.ok) {
@@ -510,7 +511,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         try {
           const response = await fetch(apiUrl('/api/v1/questions/analyze-session'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ role, transcripts: allTranscripts })
           });
           const data = await response.json();
@@ -533,30 +534,30 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
   if (step === 'intro') {
     return (
       <div className="max-w-4xl mx-auto px-6 py-12 animate-fade-in">
-        <div className="bg-white rounded-[2.5rem] p-10 border border-slate-100 shadow-2xl elevation-sm text-center">
-          <div className="w-20 h-20 bg-orange-100 rounded-2xl flex items-center justify-center mx-auto mb-8">
-            <Video className="w-10 h-10 text-orange-600" />
+        <div className="bg-white rounded-2xl p-8 sm:p-10 border border-slate-200 text-center">
+          <div className="w-14 h-14 bg-orange-50 border border-orange-100 rounded-xl flex items-center justify-center mx-auto mb-6">
+            <Video className="w-7 h-7 text-orange-600" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-3">AI General Interview</h1>
-          <p className="text-sm text-slate-500 font-medium mb-8 max-w-xl mx-auto leading-relaxed">
-            Welcome to your AI-powered interview simulation. We'll go through 5 standard behavioral and technical questions for a <span className="text-orange-600 font-bold">{role}</span> role.
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-3">General Interview Simulation</h1>
+          <p className="text-sm text-slate-600 mb-8 max-w-xl mx-auto leading-relaxed">
+            Practice 5 behavioral and technical questions tailored to the <span className="text-orange-600 font-semibold">{role}</span> role.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8 sm:mb-10 text-left">
-            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
-              <Mic className="w-5 h-5 text-blue-500 mb-2.5" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 mb-8 sm:mb-10 text-left">
+            <div className="p-5 bg-slate-50 rounded-xl border border-slate-200/80">
+              <Mic className="w-5 h-5 text-blue-600 mb-2.5" />
               <h3 className="text-sm font-bold text-slate-900 mb-1">Voice Analysis</h3>
-              <p className="text-xs text-slate-500 font-medium">Clarity and confidence tracking in real-time.</p>
+              <p className="text-xs text-slate-600">Speaking pace, filler words, and vocal clarity feedback.</p>
             </div>
-            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
-              <Camera className="w-5 h-5 text-purple-500 mb-2.5" />
-              <h3 className="text-sm font-bold text-slate-900 mb-1">Visual Cues</h3>
-              <p className="text-xs text-slate-500 font-medium">Posture and eye contact feedback loops.</p>
+            <div className="p-5 bg-slate-50 rounded-xl border border-slate-200/80">
+              <Camera className="w-5 h-5 text-blue-600 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Camera Cues</h3>
+              <p className="text-xs text-slate-600">Eye contact and posture tracking via your webcam.</p>
             </div>
-            <div className="p-5 bg-slate-50 rounded-2xl border border-slate-100">
-              <Clock className="w-5 h-5 text-green-500 mb-2.5" />
-              <h3 className="text-sm font-bold text-slate-900 mb-1">Timing</h3>
-              <p className="text-xs text-slate-500 font-medium">Industry-standard 2:30 min per response.</p>
+            <div className="p-5 bg-slate-50 rounded-xl border border-slate-200/80">
+              <Clock className="w-5 h-5 text-orange-600 mb-2.5" />
+              <h3 className="text-sm font-bold text-slate-900 mb-1">Timed Turns</h3>
+              <p className="text-xs text-slate-600">Up to 2:30 per response with live transcription.</p>
             </div>
           </div>
 
@@ -564,11 +565,11 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
             <button
               onClick={() => setStep('interview')}
               disabled={questionsLoading}
-              className="px-9 py-3 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 active:scale-95 disabled:opacity-50"
+              className="px-8 py-3 bg-slate-900 text-white rounded-xl font-semibold text-sm sm:text-base hover:bg-slate-800 transition-colors disabled:opacity-50"
             >
-              {questionsLoading ? 'Customizing Questions...' : 'Start Session'}
+              {questionsLoading ? 'Preparing Questions...' : 'Start Session'}
             </button>
-            <button onClick={onBack} className="text-slate-400 hover:text-slate-600 font-bold text-sm transition-colors">
+            <button onClick={onBack} className="text-slate-500 hover:text-slate-900 font-medium text-sm transition-colors">
               Cancel and Return
             </button>
           </div>
@@ -627,34 +628,34 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
 
         {/* Left Panel: Question and Transcription */}
         <div className="lg:col-span-5 flex flex-col gap-5 sm:gap-6 h-full">
-          <div className="bg-white rounded-2xl sm:rounded-[2rem] p-5 sm:p-8 border border-slate-100 shadow-xl flex-1 flex flex-col relative overflow-hidden">
-            <div className="flex items-center justify-between mb-8">
+          <div className="bg-white rounded-2xl p-5 sm:p-7 border border-slate-200 flex-1 flex flex-col relative overflow-hidden">
+            <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
-                <div className="px-3 py-1 bg-slate-100 rounded-full text-[10px] font-black uppercase text-slate-500 tracking-widest">
+                <div className="px-2.5 py-1 bg-slate-100 rounded-md text-[11px] font-semibold text-slate-600">
                   Live Response
                 </div>
                 <div className="flex items-center gap-2">
                   <div className={`w-1.5 h-1.5 rounded-full ${isRecording ? 'bg-red-500 animate-pulse' : 'bg-slate-300'}`}></div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 tracking-tighter">
+                  <span className="text-[11px] font-medium text-slate-500">
                     {isRecording ? 'Mic Active' : 'Mic Ready'}
                   </span>
                   {isRecording && realVolume > 5 && (
                     <div className="flex gap-0.5 items-center h-3">
-                      {[1, 2, 3, 4].map(i => (
+                      {[0.5, 0.85, 1, 0.65].map((w, i) => (
                         <div
                           key={i}
-                          className="w-0.5 bg-orange-400 rounded-full transition-all duration-75"
-                          style={{ height: `${Math.min(100, Math.random() * realVolume + 20)}%` }}
+                          className="w-0.5 bg-blue-600 rounded-full transition-all duration-75"
+                          style={{ height: `${Math.min(100, realVolume * w + 18)}%` }}
                         ></div>
                       ))}
                     </div>
                   )}
                 </div>
               </div>
-              <div className="px-3 py-1 bg-slate-100 rounded-full text-[10px] font-black uppercase text-slate-500 tracking-widest">
-                Question {currentIdx + 1} of {questions.length}
+              <div className="px-2.5 py-1 bg-slate-100 rounded-md text-[11px] font-semibold text-slate-600">
+                Q {currentIdx + 1} / {questions.length}
               </div>
-              <div className="flex items-center gap-2 text-slate-400 font-bold text-sm">
+              <div className="flex items-center gap-1.5 text-slate-500 font-semibold text-sm tabular-nums">
                 <Clock className="w-4 h-4" /> {formatTime(timer)}
               </div>
             </div>
@@ -722,15 +723,15 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
               {!isRecording ? (
                 <button
                   onClick={startQuestion}
-                  className="w-full py-3.5 bg-orange-500 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-orange-600 transition-all shadow-xl shadow-orange-500/20 flex items-center justify-center gap-3"
+                  className="w-full py-3 bg-slate-900 text-white rounded-xl font-semibold text-sm sm:text-base hover:bg-slate-800 transition-colors flex items-center justify-center gap-2.5"
                 >
-                  <div className="w-2.5 h-2.5 bg-white rounded-full animate-pulse"></div>
+                  <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
                   Start Recording
                 </button>
               ) : (
                 <button
                   onClick={stopQuestion}
-                  className="w-full py-3.5 bg-red-600 text-white rounded-2xl font-bold text-sm sm:text-base hover:bg-red-700 transition-all shadow-xl shadow-red-600/20 flex items-center justify-center gap-3"
+                  className="w-full py-3 bg-red-600 text-white rounded-xl font-semibold text-sm sm:text-base hover:bg-red-700 transition-colors flex items-center justify-center gap-2.5"
                 >
                   <Square className="w-4 h-4 fill-current" />
                   Finish Response
@@ -742,10 +743,10 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
           <div className="flex justify-center">
             <button
               onClick={handleNext}
-              className="px-10 py-3 bg-slate-900 text-white rounded-2xl font-bold flex items-center gap-2 hover:bg-slate-800 transition-all shadow-lg active:scale-95 group"
+              className="px-8 py-2.5 bg-slate-900 text-white rounded-xl font-semibold text-sm flex items-center gap-2 hover:bg-slate-800 transition-colors"
             >
               {currentIdx < questions.length - 1 ? 'Go to Next Question' : 'View Final Results'}
-              <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -753,7 +754,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
         {/* Right Panel: Camera and Live Metrics */}
         <div className="lg:col-span-7 flex flex-col gap-6">
           {/* Video Preview */}
-          <div className="flex-1 min-h-[280px] sm:min-h-[360px] bg-slate-900 rounded-2xl sm:rounded-[2rem] overflow-hidden relative shadow-inner flex items-center justify-center group">
+          <div className="flex-1 min-h-[280px] sm:min-h-[360px] bg-slate-900 rounded-2xl overflow-hidden relative flex items-center justify-center group border border-slate-200">
             <video
               ref={videoRef}
               autoPlay
@@ -764,10 +765,10 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
 
             {/* Live Coaching HUD */}
             {liveFeedback && (
-              <div className="absolute top-8 left-1/2 -translate-x-1/2 z-30 animate-bounce">
-                <div className="bg-orange-600 text-white px-6 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-orange-400/50 backdrop-blur-md">
-                  <Brain className="w-5 h-5 text-orange-200" />
-                  <span className="font-bold text-sm tracking-tight">{liveFeedback}</span>
+              <div className="absolute top-6 left-1/2 -translate-x-1/2 z-30">
+                <div className="bg-slate-900/90 text-white px-4 py-2 rounded-lg flex items-center gap-2.5 border border-slate-700 backdrop-blur-sm">
+                  <Brain className="w-4 h-4 text-orange-400" />
+                  <span className="font-medium text-xs sm:text-sm">{liveFeedback}</span>
                 </div>
               </div>
             )}

@@ -137,7 +137,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
           Back to Home
         </button>
 
-        <div className="bg-white rounded-2xl sm:rounded-[2.5rem] border border-slate-100 shadow-2xl shadow-slate-900/5 overflow-hidden grid lg:grid-cols-12">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid lg:grid-cols-12">
           {/* Left Summary Panel */}
           <div className="lg:col-span-4 bg-slate-900 text-white p-6 sm:p-10 flex flex-col justify-between">
             <div>
@@ -174,7 +174,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                 onClick={onSwitchToSignIn}
                 className="text-white font-bold hover:underline"
               >
-                log in
+                Log in
               </button>
             </div>
           </div>
@@ -407,7 +407,7 @@ const SignUpPage: React.FC<SignUpPageProps> = ({ onBack, onSuccess, onSwitchToSi
                 onClick={onSwitchToSignIn}
                 className="text-sm font-semibold text-slate-600 hover:text-slate-900"
               >
-                Already registered?log in 
+                Already registered?Log in 
               </button>
             </div>
           </form>

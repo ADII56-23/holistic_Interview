@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Award,
   Loader2,
-  Sparkles,
   FileText,
 } from 'lucide-react';
 import {
@@ -17,6 +16,7 @@ import {
   type RoleGuide,
 } from '../data/roleGuides';
 import { apiUrl } from '../config/api';
+import { getAuthHeaders } from '../utils/userStorage';
 
 interface RoleSelectionProps {
   onBack: () => void;
@@ -73,7 +73,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
     try {
       const res = await fetch(apiUrl('/api/v1/questions/role-documentation'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ role_title: title, jd_text: trimmed }),
       });
       if (res.ok) {
@@ -208,8 +208,8 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
   // SCREEN 2: DEDICATED, AIRY FULL-WIDTH HANDBOOK PAGE
   return (
     <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-12 animate-fade-in font-sans">
-      {/* Clean Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-10 border-b border-slate-200/80">
+      {/* Clean Sticky Top Action Bar */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm py-4 -mt-4 mb-10 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => {
@@ -233,7 +233,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
         </button>
       </div>
 
-      <div className="lg:grid lg:grid-cols-[1fr_200px] lg:gap-16 items-start">
+      <div className="lg:grid lg:grid-cols-[1fr_200px] lg:gap-16 items-start relative">
         {/* Main Editorial Document */}
         <article className="min-w-0 max-w-3xl space-y-14">
           {/* Header */}
@@ -274,7 +274,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
                     {analyzingCustom ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
-                      <Sparkles className="w-4 h-4" />
+                      <FileText className="w-4 h-4" />
                     )}
                     {analyzingCustom ? 'Building...' : 'Build Guide'}
                   </button>
@@ -297,7 +297,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
           {activeGuide && (
             <>
               {/* 1. Interview Rounds */}
-              <section id="sec-rounds" className="scroll-mt-8 space-y-5 pt-2 border-t border-slate-200/80">
+              <section id="sec-rounds" className="scroll-mt-24 space-y-5 pt-2 border-t border-slate-200/80">
                 <h2 className="pt-8 text-lg font-bold text-slate-900 tracking-tight">
                   Interview Rounds &amp; Focus Areas
                 </h2>
@@ -327,7 +327,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
               </section>
 
               {/* 2. Job Description */}
-              <section id="sec-jd" className="scroll-mt-8 space-y-4 pt-8 border-t border-slate-200/80">
+              <section id="sec-jd" className="scroll-mt-24 space-y-4 pt-8 border-t border-slate-200/80">
                 <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Job Description
                 </h2>
@@ -339,7 +339,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
               </section>
 
               {/* 3. Technologies */}
-              <section id="sec-tech" className="scroll-mt-8 space-y-5 pt-8 border-t border-slate-200/80">
+              <section id="sec-tech" className="scroll-mt-24 space-y-5 pt-8 border-t border-slate-200/80">
                 <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Technologies &amp; Tools
                 </h2>
@@ -368,7 +368,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
               </section>
 
               {/* 4. Skillset */}
-              <section id="sec-skills" className="scroll-mt-8 space-y-7 pt-8 border-t border-slate-200/80">
+              <section id="sec-skills" className="scroll-mt-24 space-y-7 pt-8 border-t border-slate-200/80">
                 <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Skillset &amp; Certifications
                 </h2>
@@ -418,7 +418,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
               </section>
 
               {/* 5. Career Path */}
-              <section id="sec-path" className="scroll-mt-8 space-y-5 pt-8 border-t border-slate-200/80">
+              <section id="sec-path" className="scroll-mt-24 space-y-5 pt-8 border-t border-slate-200/80">
                 <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Career Path
                 </h2>
@@ -446,7 +446,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
               </section>
 
               {/* 6. Roadmap */}
-              <section id="sec-roadmap" className="scroll-mt-8 space-y-6 pt-8 border-t border-slate-200/80">
+              <section id="sec-roadmap" className="scroll-mt-24 space-y-6 pt-8 border-t border-slate-200/80">
                 <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Learning Roadmap
                 </h2>
@@ -476,7 +476,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
               </section>
 
               {/* 7. Books */}
-              <section id="sec-books" className="scroll-mt-8 space-y-5 pt-8 border-t border-slate-200/80">
+              <section id="sec-books" className="scroll-mt-24 space-y-5 pt-8 border-t border-slate-200/80">
                 <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Recommended Books
                 </h2>
@@ -535,7 +535,7 @@ const RoleSelection: React.FC<RoleSelectionProps> = ({ onBack, onSelectRole, onS
 
         {/* Right Sticky On-This-Page Jump List (Desktop) */}
         {activeGuide && (
-          <aside className="hidden lg:block sticky top-8 space-y-3">
+          <aside className="hidden lg:block lg:sticky lg:top-28 lg:self-start space-y-3">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               On this page
             </p>
