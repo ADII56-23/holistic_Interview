@@ -20,11 +20,12 @@ class Settings(BaseSettings):
     # Storage
     UPLOAD_DIR: str = "uploads"
 
-    # AI Keys
+    # AI & External Keys
     OPENAI_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = "google/gemini-3.1-flash-lite"
     GEMINI_API_KEY: str = ""
+    GOOGLE_BOOKS_API_KEY: str = ""
 
     @property
     def cors_origins_list(self) -> List[str]:

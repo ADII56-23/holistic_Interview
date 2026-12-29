@@ -22,6 +22,15 @@
     <meta name="googlebot" content="index, follow" />
     <meta name="theme-color" content="#0f172a" />
 
+    <!-- Apply saved theme before first paint (zero flash) -->
+    <script>
+      try {
+        if (localStorage.getItem('firstinterview_theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    </script>
+
     <!-- Canonical & Icons -->
     <link rel="canonical" href="https://firstinterview.ai/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

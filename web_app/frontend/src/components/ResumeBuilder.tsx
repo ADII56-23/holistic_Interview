@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { jsPDF } from 'jspdf';
 import { apiUrl } from '../config/api';
+import { getAuthHeaders, getUserStorageScope } from '../utils/userStorage';
 import {
   ArrowLeft,
-  Sparkles,
   Download,
   Edit3,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
   FileText,
   FolderOpen,
   Loader2,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface ExperienceItem {
@@ -68,7 +69,12 @@ interface ResumeBuilderProps {
   onBack: () => void;
 }
 
-const LOCAL_STORAGE_KEY = 'firstinterview_saved_resumes';
+const LOCAL_STORAGE_KEY_PREFIX = 'firstinterview_saved_resumes_v2_';
+
+function getResumeCacheKey(): string {
+  const scope = getUserStorageScope();
+  return scope ? `${LOCAL_STORAGE_KEY_PREFIX}${scope}` : '';
+}
 
 const EMPTY_FORM: ATSResumeForm = {
   title: '',
@@ -95,10 +101,23 @@ const EMPTY_FORM: ATSResumeForm = {
   certifications: '',
 };
 
+function toPdfAscii(text: string): string {
+  return (text || '')
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2013\u2014\u2212]/g, '-')
+    .replace(/\u2022/g, '-')
+    .replace(/\u2192/g, '->')
+    .replace(/\u00A0/g, ' ')
+    .replace(/[^\x20-\x7E\n]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 function splitLines(text: string): string[] {
   return text
     .split('\n')
-    .map((line) => line.replace(/^[-•*]\s*/, '').trim())
+    .map((line) => toPdfAscii(line).replace(/^[-*]+\s*/, '').trim())
     .filter(Boolean);
 }
 
@@ -111,7 +130,9 @@ function sanitizeFileName(name: string): string {
 
 function loadLocalResumes(): SavedResumeRecord[] {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const key = getResumeCacheKey();
+    if (!key) return [];
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -122,69 +143,96 @@ function loadLocalResumes(): SavedResumeRecord[] {
 
 function saveLocalResumes(items: SavedResumeRecord[]) {
   try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+    const key = getResumeCacheKey();
+    if (!key) return;
+    localStorage.setItem(key, JSON.stringify(items));
   } catch {
     // ignore storage quota errors
   }
 }
 
 /**
- * Generates a real, selectable, ATS-readable vector A4 PDF using jsPDF.
+ * Generates a clean, selectable, single-column ATS-readable A4 PDF using Helvetica + sanitized ASCII.
  */
 function exportATSResumePDF(resume: ATSResumeForm) {
   const doc = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
-  const marginX = 16;
+  const marginX = 15;
   const contentWidth = pageWidth - marginX * 2;
-  let y = 16;
+  let y = 15;
 
   const ensureSpace = (neededMm: number) => {
     if (y + neededMm > pageHeight - 14) {
       doc.addPage();
-      y = 16;
+      y = 15;
     }
   };
 
   const drawSectionHeading = (label: string) => {
-    ensureSpace(12);
-    y += 3;
-    doc.setFont('times', 'bold');
+    ensureSpace(11);
+    y += 3.2;
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(label.toUpperCase(), marginX, y);
-    y += 1.5;
-    doc.setDrawColor(15, 23, 42);
+    doc.text(toPdfAscii(label).toUpperCase(), marginX, y);
+    y += 1.6;
+    doc.setDrawColor(30, 41, 59);
     doc.setLineWidth(0.35);
     doc.line(marginX, y, pageWidth - marginX, y);
-    y += 4.5;
+    y += 4.6;
+  };
+
+  const drawLeftRightRow = (leftText: string, rightText: string, fontSize = 10) => {
+    const cleanLeft = toPdfAscii(leftText);
+    const cleanRight = toPdfAscii(rightText);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    const rightWidth = cleanRight ? doc.getTextWidth(cleanRight) + 6 : 0;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(fontSize);
+    doc.setTextColor(15, 23, 42);
+    const wrappedLeft = doc.splitTextToSize(cleanLeft, Math.max(40, contentWidth - rightWidth));
+    ensureSpace(wrappedLeft.length * 4.3 + 2);
+    doc.text(wrappedLeft, marginX, y);
+
+    if (cleanRight) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text(cleanRight, pageWidth - marginX, y, { align: 'right' });
+    }
+    y += Math.max(1, wrappedLeft.length) * 4.3;
   };
 
   const drawWrappedBullets = (bullets: string[]) => {
-    doc.setFont('times', 'normal');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(30, 41, 59);
     for (const bullet of bullets) {
-      const lines = doc.splitTextToSize(bullet, contentWidth - 5);
+      const cleanBullet = toPdfAscii(bullet);
+      if (!cleanBullet) continue;
+      const lines = doc.splitTextToSize(cleanBullet, contentWidth - 5.5);
       ensureSpace(lines.length * 4.2 + 1);
-      doc.text('•', marginX + 1, y);
-      doc.text(lines, marginX + 5, y);
-      y += lines.length * 4.1 + 0.8;
+      doc.text('-', marginX + 1.2, y);
+      doc.text(lines, marginX + 5.5, y);
+      y += lines.length * 4.2 + 0.9;
     }
   };
 
-  // Header
-  doc.setFont('times', 'bold');
-  doc.setFontSize(18);
+  // Header (clean ATS plain text, centered single column)
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
   doc.setTextColor(15, 23, 42);
-  doc.text((resume.fullName || 'YOUR NAME').toUpperCase(), pageWidth / 2, y, { align: 'center' });
+  doc.text(toPdfAscii(resume.fullName || 'YOUR NAME').toUpperCase(), pageWidth / 2, y, { align: 'center' });
   y += 5.5;
 
   if (resume.targetRole.trim()) {
-    doc.setFont('times', 'italic');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(10.5);
     doc.setTextColor(51, 65, 85);
-    doc.text(resume.targetRole.trim(), pageWidth / 2, y, { align: 'center' });
+    doc.text(toPdfAscii(resume.targetRole), pageWidth / 2, y, { align: 'center' });
     y += 4.8;
   }
 
@@ -195,65 +243,54 @@ function exportATSResumePDF(resume: ATSResumeForm) {
     resume.linkedin,
     resume.portfolio,
   ]
-    .map((p) => p.trim())
+    .map((p) => toPdfAscii(p))
     .filter(Boolean);
 
   if (contactParts.length > 0) {
-    doc.setFont('times', 'normal');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(51, 65, 85);
-    const contactLine = contactParts.join('  |  ');
+    const contactLine = contactParts.join(' | ');
     const contactLines = doc.splitTextToSize(contactLine, contentWidth);
     doc.text(contactLines, pageWidth / 2, y, { align: 'center' });
-    y += contactLines.length * 4;
+    y += contactLines.length * 4.1;
   }
 
   // Professional Summary
   if (resume.summary.trim()) {
     drawSectionHeading('Professional Summary');
-    doc.setFont('times', 'normal');
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(30, 41, 59);
-    const summaryLines = doc.splitTextToSize(resume.summary.trim(), contentWidth);
-    ensureSpace(summaryLines.length * 4.2 + 2);
+    const summaryLines = doc.splitTextToSize(toPdfAscii(resume.summary), contentWidth);
+    ensureSpace(summaryLines.length * 4.3 + 2);
     doc.text(summaryLines, marginX, y);
-    y += summaryLines.length * 4.2 + 1.5;
+    y += summaryLines.length * 4.3 + 1.5;
   }
 
-  // Work Experience
+  // Experience
   const validExp = resume.experience.filter(
     (e) => e.role.trim() || e.company.trim() || e.bullets.trim()
   );
   if (validExp.length > 0) {
-    drawSectionHeading('Work Experience');
+    drawSectionHeading('Experience');
     for (const exp of validExp) {
-      ensureSpace(12);
-      const leftTitle = [exp.role.trim(), exp.company.trim()].filter(Boolean).join(' — ');
-      doc.setFont('times', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(15, 23, 42);
-      doc.text(leftTitle || 'Experience', marginX, y);
-
-      if (exp.duration.trim()) {
-        doc.setFont('times', 'normal');
-        doc.setFontSize(9.5);
-        doc.text(exp.duration.trim(), pageWidth - marginX, y, { align: 'right' });
-      }
-      y += 4;
+      const leftTitle = [exp.role.trim(), exp.company.trim()].filter(Boolean).join(' - ');
+      drawLeftRightRow(leftTitle || 'Experience', exp.duration);
 
       if (exp.location.trim()) {
-        doc.setFont('times', 'italic');
+        doc.setFont('helvetica', 'italic');
         doc.setFontSize(9);
         doc.setTextColor(71, 85, 105);
-        doc.text(exp.location.trim(), marginX, y);
-        y += 4;
+        doc.text(toPdfAscii(exp.location), marginX, y);
+        y += 4.1;
       }
 
       const bullets = splitLines(exp.bullets);
       if (bullets.length > 0) {
         drawWrappedBullets(bullets);
       }
-      y += 1.5;
+      y += 1.6;
     }
   }
 
@@ -264,27 +301,23 @@ function exportATSResumePDF(resume: ATSResumeForm) {
   if (validProjects.length > 0) {
     drawSectionHeading('Projects');
     for (const proj of validProjects) {
-      ensureSpace(10);
-      doc.setFont('times', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(15, 23, 42);
-      const title = proj.techStack.trim()
-        ? `${proj.name.trim() || 'Project'}  |  ${proj.techStack.trim()}`
-        : proj.name.trim() || 'Project';
-      doc.text(title, marginX, y);
-      if (proj.link.trim()) {
-        doc.setFont('times', 'normal');
-        doc.setFontSize(8.5);
-        doc.setTextColor(37, 99, 235);
-        doc.text(proj.link.trim(), pageWidth - marginX, y, { align: 'right' });
+      drawLeftRightRow(proj.name.trim() || 'Project', proj.link);
+
+      if (proj.techStack.trim()) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(9);
+        doc.setTextColor(71, 85, 105);
+        const stackLines = doc.splitTextToSize(`Technologies: ${toPdfAscii(proj.techStack)}`, contentWidth);
+        ensureSpace(stackLines.length * 4);
+        doc.text(stackLines, marginX, y);
+        y += stackLines.length * 4;
       }
-      y += 4.2;
 
       const bullets = splitLines(proj.bullets);
       if (bullets.length > 0) {
         drawWrappedBullets(bullets);
       }
-      y += 1.2;
+      y += 1.4;
     }
   }
 
@@ -295,28 +328,20 @@ function exportATSResumePDF(resume: ATSResumeForm) {
   if (validEdu.length > 0) {
     drawSectionHeading('Education');
     for (const ed of validEdu) {
-      ensureSpace(10);
-      doc.setFont('times', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(15, 23, 42);
       const instLine = [ed.institution.trim(), ed.location.trim()].filter(Boolean).join(', ');
-      doc.text(instLine || 'Education', marginX, y);
-      if (ed.graduation.trim()) {
-        doc.setFont('times', 'normal');
-        doc.setFontSize(9.5);
-        doc.text(ed.graduation.trim(), pageWidth - marginX, y, { align: 'right' });
-      }
-      y += 4;
+      drawLeftRightRow(instLine || 'Education', ed.graduation);
 
       const degLine = [ed.degree.trim(), ed.gpa.trim() ? `GPA: ${ed.gpa.trim()}` : '']
         .filter(Boolean)
-        .join('  |  ');
+        .join(' | ');
       if (degLine) {
-        doc.setFont('times', 'italic');
+        doc.setFont('helvetica', 'italic');
         doc.setFontSize(9.5);
         doc.setTextColor(51, 65, 85);
-        doc.text(degLine, marginX, y);
-        y += 4.5;
+        const degLines = doc.splitTextToSize(toPdfAscii(degLine), contentWidth);
+        ensureSpace(degLines.length * 4.2);
+        doc.text(degLines, marginX, y);
+        y += degLines.length * 4.2 + 0.6;
       }
       y += 1;
     }
@@ -333,25 +358,25 @@ function exportATSResumePDF(resume: ATSResumeForm) {
     drawSectionHeading('Skills');
     for (const [label, value] of skillRows) {
       ensureSpace(6);
-      doc.setFont('times', 'bold');
+      doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
       doc.setTextColor(15, 23, 42);
       const prefix = `${label}: `;
       const prefixWidth = doc.getTextWidth(prefix);
       doc.text(prefix, marginX, y);
 
-      doc.setFont('times', 'normal');
+      doc.setFont('helvetica', 'normal');
       doc.setTextColor(30, 41, 59);
-      const lines = doc.splitTextToSize(value, contentWidth - prefixWidth);
+      const lines = doc.splitTextToSize(toPdfAscii(value), contentWidth - prefixWidth);
       doc.text(lines, marginX + prefixWidth, y);
-      y += Math.max(4.4, lines.length * 4.1) + 0.5;
+      y += Math.max(4.4, lines.length * 4.2) + 0.6;
     }
   }
 
   // Certifications
   const certs = splitLines(resume.certifications);
   if (certs.length > 0) {
-    drawSectionHeading('Certifications & Achievements');
+    drawSectionHeading('Certifications');
     drawWrappedBullets(certs);
   }
 
@@ -505,52 +530,50 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
   };
 
   const handlePolishWithAI = async () => {
-    if (!form.fullName.trim() || !form.email.trim()) {
-      setErrorMessage('Please enter your Full Name and Email before polishing with AI.');
-      return;
-    }
     setErrorMessage('');
     setPolishing(true);
     try {
-      const res = await fetch(apiUrl('/api/v1/resumes/generate'), {
+      const skillsCombined = [form.technicalSkills, form.frameworksTools, form.languages]
+        .filter(Boolean)
+        .join(', ');
+
+      const res = await fetch(apiUrl('/api/v1/resumes/polish-ats'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          basic_info: `Name: ${form.fullName}, Role: ${form.targetRole}, Email: ${form.email}, Phone: ${form.phone}, Location: ${form.location}`,
-          education_info: form.education
-            .map((e) => `${e.degree} at ${e.institution}, ${e.location} (${e.graduation})`)
-            .join('; '),
-          experience_info: form.experience
-            .map((e) => `${e.role} at ${e.company} (${e.duration}): ${e.bullets}`)
-            .join('\n'),
-          skills_info: [form.technicalSkills, form.frameworksTools, form.languages]
-            .filter(Boolean)
-            .join(', '),
+          target_role: form.targetRole,
+          summary: form.summary,
+          experience: form.experience,
+          projects: form.projects,
+          skills: skillsCombined,
         }),
       });
 
-      if (!res.ok) throw new Error('AI polish unavailable');
+      if (!res.ok) throw new Error('ATS polish unavailable');
       const data = await res.json();
 
       setForm((prev) => ({
         ...prev,
-        experience:
-          Array.isArray(data?.experience) && data.experience.length > 0
-            ? data.experience.map((e: any, idx: number) => ({
-                role: prev.experience[idx]?.role || e.role || '',
-                company: prev.experience[idx]?.company || e.company || '',
-                location: prev.experience[idx]?.location || e.location || '',
-                duration: prev.experience[idx]?.duration || e.duration || '',
-                bullets: Array.isArray(e.description)
-                  ? e.description.join('\n')
-                  : prev.experience[idx]?.bullets || '',
-              }))
-            : prev.experience,
+        summary: typeof data?.summary === 'string' && data.summary.trim() ? data.summary : prev.summary,
+        experience: prev.experience.map((item, idx) => ({
+          ...item,
+          bullets:
+            Array.isArray(data?.experience_bullets) && typeof data.experience_bullets[idx] === 'string' && data.experience_bullets[idx].trim()
+              ? data.experience_bullets[idx]
+              : item.bullets,
+        })),
+        projects: prev.projects.map((item, idx) => ({
+          ...item,
+          bullets:
+            Array.isArray(data?.project_bullets) && typeof data.project_bullets[idx] === 'string' && data.project_bullets[idx].trim()
+              ? data.project_bullets[idx]
+              : item.bullets,
+        })),
       }));
-      setStatusMessage('Bullet points polished with AI.');
+      setStatusMessage('Summary and bullets polished for ATS readability.');
       window.setTimeout(() => setStatusMessage(''), 3000);
     } catch {
-      setErrorMessage('Could not reach AI polish right now — your form entries are kept as-is.');
+      setErrorMessage('Could not reach ATS polish endpoint right now — your entries are kept untouched.');
     } finally {
       setPolishing(false);
     }
@@ -606,7 +629,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
   );
   const certLines = splitLines(form.certifications);
   const contactLine = [form.location, form.phone, form.email, form.linkedin, form.portfolio]
-    .map((x) => x.trim())
+    .map((x) => toPdfAscii(x))
     .filter(Boolean);
 
   return (
@@ -625,7 +648,9 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
             </button>
             <span className="text-slate-300">|</span>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <FileText className="w-5 h-5 text-slate-700" />
+              <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center">
+                <FileText className="w-4 h-4" />
+              </span>
               AI Resume Builder
             </h1>
           </div>
@@ -652,6 +677,15 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                 </button>
                 <button
                   type="button"
+                  onClick={handlePolishWithAI}
+                  disabled={polishing}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
+                >
+                  {polishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600" />}
+                  {polishing ? 'Polishing...' : 'Polish for ATS'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => persistResume(form)}
                   disabled={saving}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-900 hover:bg-slate-50 transition-colors disabled:opacity-60"
@@ -662,10 +696,10 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                 <button
                   type="button"
                   onClick={handleDownloadPDF}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Download PDF
+                  Download ATS PDF
                 </button>
               </>
             )}
@@ -781,7 +815,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                     type="text"
                     value={form.fullName}
                     onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                    placeholder="Aditya Sharma"
+                    placeholder="Aditya Nayak"
                     className="w-full h-10 px-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900"
                   />
                 </div>
@@ -1070,7 +1104,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                       placeholder="Location"
                       className="h-10 px-3 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-slate-900"
                     />
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input
                         type="text"
                         value={edu.graduation}
@@ -1150,8 +1184,8 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                 disabled={polishing}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
               >
-                {polishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-orange-500" />}
-                {polishing ? 'Polishing...' : 'Polish Bullets with AI'}
+                {polishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <SlidersHorizontal className="w-4 h-4 text-blue-600" />}
+                {polishing ? 'Polishing...' : 'Polish Bullets for ATS'}
               </button>
               <button
                 type="button"
@@ -1175,19 +1209,19 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
           /* ATS Preview */
           <div className="flex justify-center">
             <div
-              className="bg-white w-full max-w-[210mm] p-6 sm:p-12 shadow-xl border border-slate-200 text-slate-900"
-              style={{ fontFamily: "'Times New Roman', Times, serif" }}
+              className="resume-paper-sheet bg-white w-full max-w-[210mm] p-6 sm:p-12 shadow-xl border border-slate-200 text-slate-900"
+              style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
             >
               {/* Header */}
               <div className="text-center mb-5">
                 <h2 className="text-2xl font-bold tracking-wide uppercase">
-                  {form.fullName || 'YOUR NAME'}
+                  {toPdfAscii(form.fullName) || 'YOUR NAME'}
                 </h2>
                 {form.targetRole.trim() && (
-                  <p className="text-sm italic text-slate-700 mt-0.5">{form.targetRole}</p>
+                  <p className="text-sm text-slate-700 mt-0.5">{toPdfAscii(form.targetRole)}</p>
                 )}
                 {contactLine.length > 0 && (
-                  <p className="text-xs text-slate-600 mt-1">{contactLine.join('  |  ')}</p>
+                  <p className="text-xs text-slate-600 mt-1">{contactLine.join(' | ')}</p>
                 )}
               </div>
 
@@ -1197,7 +1231,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                   <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-0.5 mb-2">
                     Professional Summary
                   </h3>
-                  <p className="text-xs leading-relaxed text-slate-800">{form.summary}</p>
+                  <p className="text-xs leading-relaxed text-slate-800">{toPdfAscii(form.summary)}</p>
                 </section>
               )}
 
@@ -1205,19 +1239,19 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
               {validExperience.length > 0 && (
                 <section className="mb-4">
                   <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-0.5 mb-2">
-                    Work Experience
+                    Experience
                   </h3>
                   <div className="space-y-3">
                     {validExperience.map((exp, idx) => (
                       <div key={idx}>
                         <div className="flex flex-wrap justify-between items-baseline gap-2">
                           <span className="text-xs font-bold text-slate-900">
-                            {[exp.role, exp.company].filter(Boolean).join(' — ')}
+                            {[toPdfAscii(exp.role), toPdfAscii(exp.company)].filter(Boolean).join(' - ')}
                           </span>
-                          <span className="text-xs text-slate-700">{exp.duration}</span>
+                          <span className="text-xs text-slate-700">{toPdfAscii(exp.duration)}</span>
                         </div>
                         {exp.location && (
-                          <div className="text-[11px] italic text-slate-600">{exp.location}</div>
+                          <div className="text-[11px] italic text-slate-600">{toPdfAscii(exp.location)}</div>
                         )}
                         {splitLines(exp.bullets).length > 0 && (
                           <ul className="list-disc ml-5 mt-1 space-y-0.5 text-xs leading-snug text-slate-800">
@@ -1243,11 +1277,15 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                       <div key={idx}>
                         <div className="flex flex-wrap justify-between items-baseline gap-2">
                           <span className="text-xs font-bold text-slate-900">
-                            {proj.name}
-                            {proj.techStack ? <span className="font-normal text-slate-700"> | {proj.techStack}</span> : null}
+                            {toPdfAscii(proj.name) || 'Project'}
                           </span>
-                          {proj.link && <span className="text-[11px] text-blue-700">{proj.link}</span>}
+                          {proj.link && <span className="text-[11px] text-slate-600">{toPdfAscii(proj.link)}</span>}
                         </div>
+                        {proj.techStack && (
+                          <div className="text-[11px] italic text-slate-600">
+                            Technologies: {toPdfAscii(proj.techStack)}
+                          </div>
+                        )}
                         {splitLines(proj.bullets).length > 0 && (
                           <ul className="list-disc ml-5 mt-1 space-y-0.5 text-xs leading-snug text-slate-800">
                             {splitLines(proj.bullets).map((b, i) => (
@@ -1272,12 +1310,12 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                       <div key={idx}>
                         <div className="flex flex-wrap justify-between items-baseline gap-2">
                           <span className="text-xs font-bold text-slate-900">
-                            {[edu.institution, edu.location].filter(Boolean).join(', ')}
+                            {[toPdfAscii(edu.institution), toPdfAscii(edu.location)].filter(Boolean).join(', ')}
                           </span>
-                          <span className="text-xs text-slate-700">{edu.graduation}</span>
+                          <span className="text-xs text-slate-700">{toPdfAscii(edu.graduation)}</span>
                         </div>
                         <div className="text-xs italic text-slate-700">
-                          {[edu.degree, edu.gpa ? `GPA: ${edu.gpa}` : ''].filter(Boolean).join(' | ')}
+                          {[toPdfAscii(edu.degree), edu.gpa ? `GPA: ${toPdfAscii(edu.gpa)}` : ''].filter(Boolean).join(' | ')}
                         </div>
                       </div>
                     ))}
@@ -1293,13 +1331,13 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
                   </h3>
                   <div className="text-xs space-y-1 text-slate-800">
                     {form.technicalSkills && (
-                      <p><span className="font-bold">Technical Skills:</span> {form.technicalSkills}</p>
+                      <p><span className="font-bold">Technical Skills:</span> {toPdfAscii(form.technicalSkills)}</p>
                     )}
                     {form.frameworksTools && (
-                      <p><span className="font-bold">Frameworks &amp; Tools:</span> {form.frameworksTools}</p>
+                      <p><span className="font-bold">Frameworks &amp; Tools:</span> {toPdfAscii(form.frameworksTools)}</p>
                     )}
                     {form.languages && (
-                      <p><span className="font-bold">Languages:</span> {form.languages}</p>
+                      <p><span className="font-bold">Languages:</span> {toPdfAscii(form.languages)}</p>
                     )}
                   </div>
                 </section>
@@ -1309,7 +1347,7 @@ const ResumeBuilder: React.FC<ResumeBuilderProps> = ({ onBack }) => {
               {certLines.length > 0 && (
                 <section>
                   <h3 className="text-xs font-bold uppercase tracking-wider border-b border-slate-900 pb-0.5 mb-2">
-                    Certifications &amp; Achievements
+                    Certifications
                   </h3>
                   <ul className="list-disc ml-5 space-y-0.5 text-xs text-slate-800">
                     {certLines.map((c, i) => (
