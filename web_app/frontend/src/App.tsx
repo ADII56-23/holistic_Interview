@@ -143,9 +143,9 @@ function App() {
         try {
           const savedNext = sessionStorage.getItem('oauth_pending_view') as View | null;
           sessionStorage.removeItem('oauth_pending_view');
-          oauthTargetView = savedNext && !PUBLIC_VIEWS.has(savedNext) ? savedNext : 'preparation_hub';
+          oauthTargetView = savedNext && !PUBLIC_VIEWS.has(savedNext) ? savedNext : 'profile';
         } catch {
-          oauthTargetView = 'preparation_hub';
+          oauthTargetView = 'profile';
         }
       } else if (returnedOauthError) {
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -218,7 +218,7 @@ function App() {
       setView('preparation_hub');
       return;
     }
-    setPendingView('preparation_hub');
+    setPendingView(null);
     setOauthError('');
     setShowAuthModal(true);
   };
@@ -251,7 +251,7 @@ function App() {
       // ignore invalid JSON
     }
     setShowAuthModal(false);
-    const next = pendingView && !PUBLIC_VIEWS.has(pendingView) ? pendingView : 'preparation_hub';
+    const next = pendingView && !PUBLIC_VIEWS.has(pendingView) ? pendingView : 'profile';
     setPendingView(null);
     setView(next);
   };
@@ -262,7 +262,7 @@ function App() {
     if (user.target_role) {
       setInterviewRole(user.target_role);
     }
-    const next = pendingView && !PUBLIC_VIEWS.has(pendingView) ? pendingView : 'preparation_hub';
+    const next = pendingView && !PUBLIC_VIEWS.has(pendingView) ? pendingView : 'profile';
     setPendingView(null);
     setView(next);
   };
@@ -776,6 +776,7 @@ function App() {
             profile={userProfile || { email: userEmail }}
             onBack={() => setView('landing')}
             onOpenHub={() => setView('preparation_hub')}
+            onNavigate={navigateTo}
             onProfileUpdated={handleProfileUpdated}
             onSignOut={handleLogout}
             isDark={isDark}

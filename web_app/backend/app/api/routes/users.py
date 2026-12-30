@@ -12,7 +12,14 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.database import User, get_db
+from app.models.database import (
+    CommunityNote,
+    InterviewSession,
+    SavedQuiz,
+    SavedResume,
+    User,
+    get_db,
+)
 from app.core.security import get_password_hash, verify_password, create_access_token, ALGORITHM
 from app.core.config import settings
 
@@ -196,6 +203,101 @@ def update_user_me(
     db.commit()
     db.refresh(current_user)
     return _serialize_user(current_user)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.put("/me/password")
+def change_user_password(
+    payload: PasswordChangeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Updates password for the authenticated user after verifying current password."""
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if len(payload.new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+    current_user.password_hash = get_password_hash(payload.new_password)
+    db.add(current_user)
+    db.commit()
+    return {"message": "Password updated."}
+
+
+@router.get("/me/activity")
+def get_user_activity(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Returns real saved workspace items and counts for the authenticated user."""
+    resumes_q = db.query(SavedResume).filter(SavedResume.user_id == current_user.id)
+    quizzes_q = db.query(SavedQuiz).filter(SavedQuiz.user_id == current_user.id)
+    notes_q = db.query(CommunityNote).filter(CommunityNote.user_id == current_user.id)
+    sessions_q = db.query(InterviewSession).filter(InterviewSession.user_id == current_user.id)
+
+    recent_resumes = (
+        resumes_q.order_by(SavedResume.updated_at.desc()).limit(5).all()
+    )
+    recent_quizzes = (
+        quizzes_q.order_by(SavedQuiz.created_at.desc()).limit(5).all()
+    )
+    recent_notes = (
+        notes_q.order_by(CommunityNote.created_at.desc()).limit(5).all()
+    )
+    recent_sessions = (
+        sessions_q.order_by(InterviewSession.created_at.desc()).limit(5).all()
+    )
+
+    return {
+        "counts": {
+            "resumes": resumes_q.count(),
+            "quizzes": quizzes_q.count(),
+            "notes": notes_q.count(),
+            "interviews": sessions_q.count(),
+        },
+        "member_since": current_user.created_at.isoformat() if current_user.created_at else None,
+        "resumes": [
+            {
+                "id": r.id,
+                "title": r.title,
+                "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+            }
+            for r in recent_resumes
+        ],
+        "quizzes": [
+            {
+                "id": q.id,
+                "title": q.title,
+                "difficulty": q.difficulty,
+                "question_count": len(q.questions or []),
+                "created_at": q.created_at.isoformat() if q.created_at else None,
+            }
+            for q in recent_quizzes
+        ],
+        "notes": [
+            {
+                "id": n.id,
+                "title": n.title,
+                "subject": n.subject,
+                "status": n.status,
+                "downloads": n.downloads,
+                "created_at": n.created_at.isoformat() if n.created_at else None,
+            }
+            for n in recent_notes
+        ],
+        "interviews": [
+            {
+                "id": s.id,
+                "status": s.status,
+                "overall_score": s.result.overall_score if s.result else None,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+            }
+            for s in recent_sessions
+        ],
+    }
 
 
 def _get_oauth_provider_config(provider: str) -> Dict[str, Any]:
