@@ -347,9 +347,22 @@ function App() {
                         </button>
 
                         <button
-                          onClick={() => navigateTo('resume_builder')}
+                          onClick={() => navigateTo('role_selection')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
                         >
+                          <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
+                            <Briefcase className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="font-semibold text-slate-900 text-sm">Role Guides</div>
+                            <div className="text-xs text-slate-500">Targeted simulations</div>
+                          </div>
+                        </button>
+
+                        <button
+                          onClick={() => navigateTo('resume_builder')}
+                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
+                          >
                           <div className="p-2 bg-pink-50 text-pink-600 rounded-lg group-hover/item:bg-pink-100 transition-colors">
                             <FileText className="w-4 h-4" />
                           </div>
@@ -360,22 +373,9 @@ function App() {
                         </button>
 
                         <button
-                          onClick={() => navigateTo('role_selection')}
-                          className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                        >
-                          <div className="p-2 bg-orange-50 text-orange-600 rounded-lg group-hover/item:bg-orange-100 transition-colors">
-                            <Briefcase className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <div className="font-semibold text-slate-900 text-sm">Role Specific</div>
-                            <div className="text-xs text-slate-500">Targeted simulations</div>
-                          </div>
-                        </button>
-
-                        <button
                           onClick={() => navigateTo('resume_integration')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
-                        >
+                          >
                           <div className="p-2 bg-green-50 text-green-600 rounded-lg group-hover/item:bg-green-100 transition-colors">
                             <Paperclip className="w-4 h-4" />
                           </div>
@@ -385,7 +385,7 @@ function App() {
                           </div>
                         </button>
 
-                        <button
+                        {/* <button
                           type="button"
                           onClick={() => openComingSoon('Collaboration Mode')}
                           className="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group/item w-full text-left"
@@ -397,7 +397,7 @@ function App() {
                             <div className="font-semibold text-slate-900 text-sm">Collaboration Mode</div>
                             <div className="text-xs text-slate-500">Practice with peers</div>
                           </div>
-                        </button>
+                        </button> */}
                       </div>
                     </div>
                   </div>
@@ -454,7 +454,7 @@ function App() {
                     </div>
                   </div>
                 </div>
-                <div className="relative group">
+                {/* <div className="relative group">
                   <button className="hover:text-slate-900 transition-colors flex items-center gap-1 py-4">
                     Resources <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-slate-900 transition-colors" />
                   </button>
@@ -534,7 +534,7 @@ function App() {
                       </div>
                     </div>
                   </div>
-                </div>
+                </div> */}
                 <button
                   type="button"
                   onClick={() => setView('contact')}
@@ -616,7 +616,7 @@ function App() {
                   onClick={() => navigateTo('role_selection')}
                   className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  Role Specific
+                  Role Guide
                 </button>
                 <button
                   onClick={() => navigateTo('resume_integration')}
