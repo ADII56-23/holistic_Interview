@@ -132,6 +132,52 @@ def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = 
     }
 
 
+class AuthContinueRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+@router.post("/continue", response_model=Token)
+def auth_continue(auth_in: AuthContinueRequest, db: Session = Depends(get_db)):
+    """Unified email/password endpoint: logs in existing users or registers new users."""
+    normalized_email = auth_in.email.strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
+    if user:
+        if not verify_password(auth_in.password, user.password_hash):
+            raise HTTPException(
+                status_code=400,
+                detail="Incorrect password. If you joined via GitHub, Google, or Microsoft, click that provider above.",
+            )
+        access_token = create_access_token(subject=user.id)
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user": _serialize_user(user),
+        }
+
+    if len(auth_in.password) < 6:
+        raise HTTPException(
+            status_code=400,
+            detail="Password must be at least 6 characters to create a new account.",
+        )
+
+    new_user = User(
+        email=normalized_email,
+        password_hash=get_password_hash(auth_in.password),
+        avatar="avatar-1",
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    access_token = create_access_token(subject=new_user.id)
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": _serialize_user(new_user),
+    }
+
+
 @router.get("/me", response_model=UserProfile)
 def read_user_me(current_user: User = Depends(get_current_user)):
     return _serialize_user(current_user)

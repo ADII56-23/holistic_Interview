@@ -219,7 +219,8 @@ function App() {
       return;
     }
     setPendingView('preparation_hub');
-    setView('signup');
+    setOauthError('');
+    setShowAuthModal(true);
   };
 
   const openSignIn = () => {
@@ -594,20 +595,12 @@ function App() {
                     <AvatarBadge avatarId={userProfile?.avatar} size="sm" />
                   </button>
                 ) : (
-                  <>
-                    <button
-                      onClick={openSignIn}
-                      className="hidden sm:inline-flex px-3 sm:px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
-                    >
-                      Log In
-                    </button>
-                    <button
-                      onClick={startInterview}
-                      className="px-4 sm:px-6 py-2 sm:py-2.5 bg-slate-900 text-white rounded-full font-bold text-xs sm:text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95 whitespace-nowrap"
-                    >
-                      Get Started
-                    </button>
-                  </>
+                  <button
+                    onClick={startInterview}
+                    className="px-4 sm:px-6 py-2 sm:py-2.5 bg-slate-900 text-white rounded-full font-bold text-xs sm:text-sm hover:bg-slate-800 transition-all shadow-lg active:scale-95 whitespace-nowrap"
+                  >
+                    Get Started
+                  </button>
                 )}
 
                 <button
@@ -679,10 +672,10 @@ function App() {
                 </button>
                 {!userEmail && (
                   <button
-                    onClick={() => { setMobileMenuOpen(false); openSignIn(); }}
+                    onClick={() => { setMobileMenuOpen(false); startInterview(); }}
                     className="w-full text-left px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
                   >
-                    Log In
+                    Get Started
                   </button>
                 )}
               </div>
@@ -752,26 +745,16 @@ function App() {
               <p className="text-sm text-slate-600 leading-relaxed">
                 Your Coding IDE files, quizzes, saved resumes, and mock interviews are private to your account. Library Books and Community Notes remain open to everyone.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <div className="flex items-center justify-center pt-2">
                 <button
                   type="button"
                   onClick={() => {
                     setPendingView(view);
                     openSignIn();
                   }}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-slate-900 text-white rounded-lg text-sm font-semibold hover:bg-slate-800 transition-colors"
+                  className="w-full sm:w-auto px-8 py-2.5 bg-slate-900 text-white rounded-full text-sm font-semibold hover:bg-slate-800 transition-colors"
                 >
-                  Sign In
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPendingView(view);
-                    openSignUp();
-                  }}
-                  className="w-full sm:w-auto px-6 py-2.5 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-semibold hover:border-blue-500 hover:text-blue-600 transition-colors"
-                >
-                  Create Account
+                  Get Started
                 </button>
               </div>
               <div>
