@@ -1,31 +1,81 @@
 import React, { useState, useEffect } from 'react';
-import { X, Eye, EyeOff, Github, Chrome, Gitlab } from 'lucide-react';
+import { X, Eye, EyeOff, Github, Chrome } from 'lucide-react';
 import { apiUrl } from '../config/api';
+
+type OAuthProvider = 'github' | 'google' | 'microsoft';
+
+const MicrosoftIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 21 21" fill="none" className={className} aria-hidden="true">
+    <rect x="1" y="1" width="9" height="9" fill="#F25022" />
+    <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
+    <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
+    <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
+  </svg>
+);
 
 interface AuthModalProps {
   isOpen: boolean;
   initialMode?: 'signup' | 'signin';
+  externalError?: string;
+  pendingView?: string | null;
   onClose: () => void;
   onContinue: (email?: string) => void;
   onOpenSignUpPage?: () => void;
 }
 
-const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', onClose, onContinue, onOpenSignUpPage }) => {
+const AuthModal: React.FC<AuthModalProps> = ({
+  isOpen,
+  initialMode = 'signup',
+  externalError = '',
+  pendingView = null,
+  onClose,
+  onContinue,
+  onOpenSignUpPage,
+}) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isSignIn, setIsSignIn] = useState(initialMode === 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState<OAuthProvider | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setIsSignIn(initialMode === 'signin');
-      setAuthError('');
+      setAuthError(externalError || '');
+      setOauthLoading(null);
     }
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, externalError]);
 
   if (!isOpen) return null;
+
+  const handleOAuthLogin = async (provider: OAuthProvider) => {
+    setAuthError('');
+    setOauthLoading(provider);
+    try {
+      const res = await fetch(
+        apiUrl(`/api/v1/users/oauth/${provider}/start?frontend_redirect=${encodeURIComponent(window.location.origin)}`)
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.auth_url) {
+        throw new Error(data.detail || `Could not start ${provider} sign-in.`);
+      }
+      try {
+        if (pendingView) {
+          sessionStorage.setItem('oauth_pending_view', pendingView);
+        } else {
+          sessionStorage.removeItem('oauth_pending_view');
+        }
+      } catch {
+        // ignore storage errors
+      }
+      window.location.href = data.auth_url;
+    } catch (err: any) {
+      setAuthError(err.message || `Could not start ${provider} sign-in.`);
+      setOauthLoading(null);
+    }
+  };
 
   const handleSubmit = async () => {
     setAuthError('');
@@ -132,14 +182,35 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'signup', o
 
         {/* Social Login */}
         <div className="flex gap-4 mb-8">
-          <button className="flex-1 flex items-center justify-center h-12 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all">
+          <button
+            type="button"
+            onClick={() => handleOAuthLogin('github')}
+            disabled={loading || oauthLoading !== null}
+            aria-label="Continue with GitHub"
+            title="Continue with GitHub"
+            className="flex-1 flex items-center justify-center h-12 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-60"
+          >
             <Github className="w-5 h-5 text-slate-900" />
           </button>
-          <button className="flex-1 flex items-center justify-center h-12 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all">
+          <button
+            type="button"
+            onClick={() => handleOAuthLogin('google')}
+            disabled={loading || oauthLoading !== null}
+            aria-label="Continue with Google"
+            title="Continue with Google"
+            className="flex-1 flex items-center justify-center h-12 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-60"
+          >
             <Chrome className="w-5 h-5 text-slate-900" />
           </button>
-          <button className="flex-1 flex items-center justify-center h-12 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all">
-            <Gitlab className="w-5 h-5 text-orange-600" />
+          <button
+            type="button"
+            onClick={() => handleOAuthLogin('microsoft')}
+            disabled={loading || oauthLoading !== null}
+            aria-label="Continue with Microsoft"
+            title="Continue with Microsoft"
+            className="flex-1 flex items-center justify-center h-12 border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-60"
+          >
+            <MicrosoftIcon className="w-5 h-5" />
           </button>
         </div>
 

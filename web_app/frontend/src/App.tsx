@@ -68,6 +68,7 @@ function App() {
   const [libraryQuery, setLibraryQuery] = useState('');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'signup' | 'signin'>('signup');
+  const [oauthError, setOauthError] = useState('');
   const [userEmail, setUserEmail] = useState<string | null>(() => localStorage.getItem('user_email'));
   const [userProfile, setUserProfile] = useState<CandidateProfile | null>(() => {
     try {
@@ -115,6 +116,7 @@ function App() {
     if (!PUBLIC_VIEWS.has(nextView) && !(userEmail && localStorage.getItem('token'))) {
       setPendingView(nextView);
       setAuthMode('signin');
+      setOauthError('');
       setShowAuthModal(true);
       return;
     }
@@ -130,13 +132,36 @@ function App() {
     };
     window.addEventListener('popstate', handlePopState);
 
+    let oauthTargetView: View | null = null;
+    if (window.location.hash.startsWith('#')) {
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const oauthToken = hashParams.get('oauth_token');
+      const returnedOauthError = hashParams.get('oauth_error');
+      if (oauthToken) {
+        localStorage.setItem('token', oauthToken);
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        try {
+          const savedNext = sessionStorage.getItem('oauth_pending_view') as View | null;
+          sessionStorage.removeItem('oauth_pending_view');
+          oauthTargetView = savedNext && !PUBLIC_VIEWS.has(savedNext) ? savedNext : 'preparation_hub';
+        } catch {
+          oauthTargetView = 'preparation_hub';
+        }
+      } else if (returnedOauthError) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        setAuthMode('signin');
+        setOauthError(returnedOauthError);
+        setShowAuthModal(true);
+      }
+    }
+
     const token = localStorage.getItem('token');
     if (token) {
       fetch(apiUrl('/api/v1/users/me'), {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((res) => {
-          if (res.status === 401) {
+          if (res.status === 401 || res.status === 403) {
             localStorage.removeItem('token');
             localStorage.removeItem('user_email');
             localStorage.removeItem('user_profile');
@@ -154,6 +179,12 @@ function App() {
             localStorage.setItem('user_email', data.email);
             if (data.target_role) {
               setInterviewRole(data.target_role);
+            }
+            if (oauthTargetView) {
+              setPendingView(null);
+              setOauthError('');
+              setShowAuthModal(false);
+              setView(oauthTargetView);
             }
           }
         })
@@ -193,6 +224,7 @@ function App() {
 
   const openSignIn = () => {
     setAuthMode('signin');
+    setOauthError('');
     setShowAuthModal(true);
   };
 
@@ -286,7 +318,12 @@ function App() {
       <AuthModal
         isOpen={showAuthModal}
         initialMode={authMode}
-        onClose={() => setShowAuthModal(false)}
+        externalError={oauthError}
+        pendingView={pendingView}
+        onClose={() => {
+          setShowAuthModal(false);
+          setOauthError('');
+        }}
         onContinue={handleAuthContinue}
         onOpenSignUpPage={openSignUp}
       />

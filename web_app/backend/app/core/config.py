@@ -20,6 +20,17 @@ class Settings(BaseSettings):
     # Storage
     UPLOAD_DIR: str = "uploads"
 
+    # OAuth 2.0 Social Login (GitHub, Google, Microsoft)
+    FRONTEND_URL: str = ""
+    BACKEND_URL: str = ""
+    GITHUB_CLIENT_ID: str = ""
+    GITHUB_CLIENT_SECRET: str = ""
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    MICROSOFT_CLIENT_ID: str = ""
+    MICROSOFT_CLIENT_SECRET: str = ""
+    MICROSOFT_TENANT_ID: str = "common"
+
     # AI & External Keys
     OPENAI_API_KEY: str = ""
     OPENROUTER_API_KEY: str = ""
