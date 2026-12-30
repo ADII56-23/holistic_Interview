@@ -113,7 +113,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
       >
         <div className="lg:col-span-5 space-y-6">
           <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
-            AI Interview Workspace
+            #AI Interview Workspace
           </p>
           <h1 className="text-3xl sm:text-4xl xl:text-[40px] font-bold tracking-tight leading-[1.32] sm:leading-[1.3] text-slate-950">
             One workspace to prep, practice, and get hired.
