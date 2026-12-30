@@ -24,3 +24,4 @@ pypdf
 librosa
 soundfile
 retell-sdk
+psycopg2-binary
