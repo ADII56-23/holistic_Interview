@@ -10,7 +10,11 @@ from typing import Any, Dict, Optional
 import imageio_ffmpeg
 import librosa
 import numpy as np
-import whisper
+
+try:
+    import whisper
+except ImportError:
+    whisper = None
 
 from app.services.audio_analyzer import AudioAnalysisConfig, VerbalAnalyzer
 
@@ -108,6 +112,10 @@ def translate_text_to_english(text: str, source_lang: Optional[str] = None) -> s
 class SpeechAnalyzer:
     def __init__(self, model_name: str = "base"):
         self._openai_disabled_until: float = 0.0
+        if whisper is None:
+            print("Local openai-whisper package not installed; using cloud/fallback speech pipeline.")
+            self.asr_model = None
+            return
         try:
             self.asr_model = whisper.load_model(model_name)
         except Exception as e:

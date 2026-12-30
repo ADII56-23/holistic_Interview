@@ -7,7 +7,6 @@ python-jose[cryptography]
 passlib[bcrypt]
 celery
 redis
-openai-whisper
 mediapipe
 opencv-python-headless
 ffmpeg-python
@@ -24,4 +23,4 @@ pypdf
 librosa
 soundfile
 retell-sdk
-psycopg2-binary
+psycopg[binary]
