@@ -60,6 +60,7 @@ const AuthModal: React.FC<AuthModalProps> = ({
   pendingView = null,
   onClose,
   onContinue,
+  onOpenSignUpPage,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
@@ -245,14 +246,24 @@ const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={loading || oauthLoading !== null}
-            className="w-full h-12 bg-indigo-600 text-white rounded-xl font-bold text-base hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-600/20 active:scale-95 transition-all mb-4 disabled:opacity-60"
+            className="w-full h-12 bg-indigo-600 text-white rounded-xl font-bold text-base hover:bg-indigo-700 hover:shadow-lg hover:shadow-indigo-600/20 active:scale-95 transition-all mb-6 disabled:opacity-60"
           >
             {loading ? 'Please wait...' : 'Continue'}
           </button>
         </form>
 
-        <p className="text-center text-xs text-slate-400">
-          Existing users are signed in automatically; new emails create an account.
+        <p className="text-center text-sm font-medium text-slate-500">
+          {"Don't have an account? "}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenSignUpPage?.();
+            }}
+            className="text-indigo-600 font-bold hover:underline"
+          >
+            Sign up
+          </button>
         </p>
 
       </div>
