@@ -5,10 +5,12 @@ from datetime import datetime
 import uuid
 from app.core.config import settings
 
-# Normalize legacy postgres:// URLs (used by some hosting providers) and set SQLite args only when needed
+# Normalize Postgres URLs to use the installed psycopg (v3) driver and set SQLite args only when needed
 _db_url = settings.SQLALCHEMY_DATABASE_URI.strip()
 if _db_url.startswith("postgres://"):
-    _db_url = _db_url.replace("postgres://", "postgresql://", 1)
+    _db_url = _db_url.replace("postgres://", "postgresql+psycopg://", 1)
+elif _db_url.startswith("postgresql://"):
+    _db_url = _db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
 _connect_args = {"check_same_thread": False} if _db_url.startswith("sqlite") else {}
 
