@@ -192,7 +192,7 @@ class SpeechAnalyzer:
                 return None
 
             wav_buf = self._pcm_float_to_wav_bytes(audio)
-            client = OpenAI(api_key=openai_key, timeout=4.0)
+            client = OpenAI(api_key=openai_key, timeout=4.0, max_retries=0)
             resp = client.audio.transcriptions.create(
                 model="whisper-1",
                 file=wav_buf,
@@ -245,7 +245,7 @@ class SpeechAnalyzer:
                     ],
                     "generationConfig": {"temperature": 0.0, "maxOutputTokens": 250},
                 },
-                timeout=10.0,
+                timeout=httpx.Timeout(4.0, connect=2.0),
             )
             if resp.status_code in (401, 403, 404, 429):
                 self._gemini_disabled_until = time.time() + 900.0
@@ -259,8 +259,9 @@ class SpeechAnalyzer:
                 return ""
             return raw
         except Exception as e:
-            self._gemini_disabled_until = time.time() + 60.0
-            print(f"Gemini audio STT temporary fallback: {e}")
+            # Avoid paying the full timeout on every subsequent live chunk when Gemini is slow/unreachable.
+            self._gemini_disabled_until = time.time() + 120.0
+            print(f"Gemini audio STT temporary fallback (circuit open for 120s): {e}")
             return None
 
     def _prepare_speech_audio(self, y: np.ndarray) -> np.ndarray:
