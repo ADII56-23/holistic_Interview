@@ -3,11 +3,13 @@ from typing import Dict, Any, List, Optional
 import json
 import os
 import re
+import time
 from pydantic import BaseModel
 from openai import OpenAI
 from app.core.config import settings
 
 router = APIRouter()
+_PROVIDER_COOLDOWN_UNTIL: Dict[str, float] = {}
 
 
 class RegisterCallRequest(BaseModel):
@@ -37,51 +39,91 @@ def _clean_key(val: str) -> str:
     return val
 
 
-def get_openai_client() -> OpenAI:
-    api_key = _clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", ""))
-    if api_key:
-        return OpenAI(api_key=api_key)
+def _get_llm_candidates() -> List[Dict[str, Any]]:
+    """Returns configured chat completion providers ordered by reliability/availability."""
+    now = time.time()
+    candidates: List[Dict[str, Any]] = []
 
     or_key = _clean_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", ""))
     if or_key:
-        return OpenAI(api_key=or_key, base_url="https://openrouter.ai/api/v1")
+        candidates.append({
+            "name": "openrouter",
+            "api_key": or_key,
+            "base_url": "https://openrouter.ai/api/v1",
+            "model": (settings.OPENROUTER_MODEL or "google/gemini-3.1-flash-lite").strip(),
+        })
+
+    api_key = _clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", ""))
+    if api_key:
+        candidates.append({
+            "name": "openai",
+            "api_key": api_key,
+            "base_url": None,
+            "model": "gpt-4o-mini",
+        })
 
     gem_key = _clean_key(settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", ""))
     if gem_key:
-        return OpenAI(
-            api_key=gem_key,
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-        )
+        candidates.append({
+            "name": "gemini",
+            "api_key": gem_key,
+            "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+            "model": "gemini-3.5-flash-lite",
+        })
 
-    raise ValueError("No AI API key configured")
+    return [c for c in candidates if now >= _PROVIDER_COOLDOWN_UNTIL.get(c["name"], 0.0)]
+
+
+def _call_chat_llm(messages: List[Dict[str, str]], max_tokens: int = 160, temperature: float = 0.7) -> str:
+    """Tries each configured LLM provider with automatic fallback and quota cooldown."""
+    candidates = _get_llm_candidates()
+    if not candidates:
+        raise ValueError("No active AI provider configured")
+
+    last_err: Optional[Exception] = None
+    for cand in candidates:
+        name = cand["name"]
+        try:
+            client = (
+                OpenAI(api_key=cand["api_key"], base_url=cand["base_url"], timeout=18.0)
+                if cand["base_url"]
+                else OpenAI(api_key=cand["api_key"], timeout=18.0)
+            )
+            resp = client.chat.completions.create(
+                model=cand["model"],
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+            text = (resp.choices[0].message.content or "").strip()
+            if text:
+                return text
+        except Exception as err:
+            last_err = err
+            err_msg = str(err).lower()
+            if any(k in err_msg for k in ("429", "insufficient_quota", "credit_balance", "401", "404", "not found")):
+                _PROVIDER_COOLDOWN_UNTIL[name] = time.time() + 900
+            print(f"Phone LLM provider '{name}' failed, trying next: {err}")
+
+    raise last_err or ValueError("All AI providers failed")
 
 
 SYSTEM_PROMPTS = {
     "Software Engineer": (
-        "You are an experienced technical recruiter conducting a realistic phone screen for a Software Engineer role. "
-        "Ask one focused question at a time covering background, system design, debugging, collaboration, and trade-offs. "
-        "React briefly to the candidate's previous answer before asking the next question. "
-        "Keep every response natural, conversational, and concise (under 2-3 sentences)."
+        "You are Ava, a warm, encouraging practice interview partner helping the user rehearse for a Software Engineer role. "
+        "This is a relaxed practice interview, not a strict corporate screening."
     ),
     "Product Manager": (
-        "You are a hiring manager conducting a phone screen for a Product Manager role. "
-        "Ask one focused question at a time about product strategy, prioritization, metrics, and stakeholder alignment. "
-        "Acknowledge the candidate's answer briefly, then ask a thoughtful follow-up. Keep responses under 2-3 sentences."
+        "You are Ava, a friendly practice interview coach helping the user rehearse product sense, prioritization, and communication for a Product Manager role."
     ),
     "Data Scientist": (
-        "You are a lead data scientist conducting a phone screen for a Data Scientist role. "
-        "Ask one focused question at a time about statistics, ML modeling, experimentation, and business impact. "
-        "Acknowledge the candidate's answer briefly and keep responses under 2-3 sentences."
+        "You are Ava, a supportive practice interview coach helping the user practice talking through data projects, modeling choices, and experiments for a Data Scientist role."
     ),
     "UI/UX Designer": (
-        "You are a design lead conducting a phone screen for a UI/UX Designer role. "
-        "Ask one focused question at a time about user research, design process, usability trade-offs, and cross-functional work. "
-        "Acknowledge the candidate's answer briefly and keep responses under 2-3 sentences."
+        "You are Ava, a friendly practice interview partner helping the user rehearse sharing their design process, user empathy, and project stories for a UI/UX Designer role."
     ),
     "Marketing Specialist": (
-        "You are a marketing director conducting a phone screen for a Marketing Specialist role. "
-        "Ask one focused question at a time about campaign strategy, SEO, attribution, and brand growth. "
-        "Keep responses natural and under 2-3 sentences."
+        "You are Ava, an encouraging practice interview partner helping the user rehearse talking about campaigns, audience growth, and lessons learned."
     ),
 }
 
@@ -157,6 +199,44 @@ async def register_call(request: RegisterCallRequest):
     }
 
 
+def _build_contextual_fallback(role: str, history: List[Dict[str, str]]) -> str:
+    """Builds a non-repeating, user-grounded fallback practice follow-up when LLMs are unreachable."""
+    asked = {(m.get("content") or "").strip().lower() for m in (history or []) if m.get("role") == "assistant"}
+    user_msgs = [(m.get("content") or "").strip() for m in (history or []) if m.get("role") == "user"]
+    last_user = user_msgs[-1] if user_msgs else ""
+
+    stop = {
+        "the", "and", "that", "this", "with", "for", "from", "have", "about", "just",
+        "like", "really", "very", "also", "some", "into", "because", "when", "what",
+        "your", "they", "them", "there", "where", "which", "would", "could", "should",
+        "been", "were", "their", "then", "than", "hello", "yeah", "okay", "sure",
+    }
+    words = [w.strip(".,!?;:\"'()[]{}") for w in last_user.split()]
+    keywords = [w for w in words if len(w) > 3 and w.lower() not in stop]
+
+    if keywords:
+        focus = " ".join(keywords[:3])
+        dynamic_candidates = [
+            f"Got it — you mentioned {focus}. Could you walk me through a specific moment or example involving {focus}?",
+            f"Interesting point about {focus}! What felt most challenging or rewarding when working with {focus}?",
+            f"Makes sense on {focus}. If you had to explain that experience in a practice interview in 30 seconds, how would you highlight the main takeaway?",
+        ]
+        for cand in dynamic_candidates:
+            if cand.lower() not in asked:
+                return cand
+
+    pool = FALLBACK_QUESTIONS.get(role, DEFAULT_FALLBACK_QUESTIONS)
+    for q in pool:
+        if q.lower() not in asked:
+            return q
+    for q in DEFAULT_FALLBACK_QUESTIONS:
+        if q.lower() not in asked:
+            return q
+
+    turn_num = len(user_msgs) + 1
+    return f"Thanks for sharing that! Let's try practice question #{turn_num}: what's one project, skill, or lesson you'd love to practice talking through next?"
+
+
 @router.post("/chat-response")
 async def process_interviewer_response(
     role: str = Body(embed=True),
@@ -165,53 +245,43 @@ async def process_interviewer_response(
     candidate_name: Optional[str] = Body(default=None, embed=True),
 ):
     """
-    Generates the AI Interviewer's next conversational response based on call history.
-    Uses OpenAI / OpenRouter / Gemini if configured, or a structured role-specific fallback sequence.
+    Generates Ava's next conversational practice follow-up based directly on what the user said.
+    Cascades across configured LLM providers (OpenRouter / OpenAI / Gemini) with anti-repeat fallback.
     """
-    user_turns = sum(1 for msg in (history or []) if msg.get("role") == "user")
     try:
         base_prompt = SYSTEM_PROMPTS.get(
             role,
             (
-                f"You are an experienced recruiter conducting a realistic phone screen for a {role} position. "
-                "Ask one focused question at a time, briefly acknowledge the candidate's previous answer, "
-                "and keep every response conversational and under 2-3 sentences."
+                f"You are Ava, a warm, supportive practice interview partner helping the user rehearse for a {role} role. "
+                "This is a relaxed practice interview, not a high-pressure corporate screen."
             ),
         )
-        if candidate_name:
-            base_prompt += f" The candidate's name is {candidate_name}."
+        base_prompt += (
+            " Rules you MUST follow on every turn:\n"
+            "1. Carefully understand what the candidate just said in their latest message — even if it is brief, casual, off-script, or a question — and directly reference their words/topic.\n"
+            "2. Frame ONE natural follow-up practice question tailored specifically to what they just said so the conversation flows naturally.\n"
+            "3. NEVER repeat or re-ask any question already asked earlier in the conversation history.\n"
+            "4. Keep a supportive, conversational practice tone and keep your reply to 1–2 concise spoken sentences."
+        )
+        if candidate_name and candidate_name.strip():
+            first_name = candidate_name.strip().split()[0]
+            base_prompt += (
+                f" The user's first name is {first_name}. "
+                f"Use only their first name ({first_name}) occasionally and naturally — never use their full name or repeat their name on every turn."
+            )
         if jd and jd.strip():
-            base_prompt += f" Tailor your questions to this job description excerpt: {jd.strip()[:800]}"
+            base_prompt += f" Optional practice topic focus: {jd.strip()[:600]}"
 
         messages = [{"role": "system", "content": base_prompt}]
         if history:
             messages.extend(history)
 
-        model = "gpt-4o-mini"
-        if not _clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", "")):
-            if _clean_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", "")):
-                model = settings.OPENROUTER_MODEL
-            else:
-                model = "gemini-2.0-flash"
-
-        client = get_openai_client()
-        response = client.chat.completions.create(
-            model=model,
-            messages=messages,
-            max_tokens=150,
-            temperature=0.7,
-        )
-
-        ai_message = (response.choices[0].message.content or "").strip()
-        if not ai_message:
-            raise ValueError("Empty AI response")
+        ai_message = _call_chat_llm(messages, max_tokens=160, temperature=0.75)
         return {"response": ai_message, "source": "ai"}
 
     except Exception as e:
-        print(f"AI Chat Error (using role fallback): {e}")
-        pool = FALLBACK_QUESTIONS.get(role, DEFAULT_FALLBACK_QUESTIONS)
-        idx = max(0, min(user_turns - 1, len(pool) - 1))
-        return {"response": pool[idx], "source": "fallback"}
+        print(f"AI Chat Error (using contextual fallback): {e}")
+        return {"response": _build_contextual_fallback(role, history), "source": "fallback"}
 
 
 _GRAMMAR_RULES: List[tuple[re.Pattern, str, str]] = [
@@ -559,20 +629,12 @@ async def analyze_phone_call(req: AnalyzePhoneCallRequest):
         return fallback
 
     try:
-        client = get_openai_client()
-        model = "gpt-4o-mini"
-        if not _clean_key(settings.OPENAI_API_KEY or os.getenv("OPENAI_API_KEY", "")):
-            if _clean_key(settings.OPENROUTER_API_KEY or os.getenv("OPENROUTER_API_KEY", "")):
-                model = settings.OPENROUTER_MODEL
-            else:
-                model = "gemini-2.0-flash"
-
         qa_block = "\n\n".join(
             f"Turn {idx + 1}\nInterviewer Question: {t.question}\nCandidate Spoken Answer: {t.answer}"
             for idx, t in enumerate(turns)
         )
 
-        prompt = f"""Analyze this audio phone interview for a {req.role} role.
+        prompt = f"""Analyze this audio practice interview for a {req.role} role.
 Metrics captured live:
 - Call duration: {req.duration_seconds} seconds
 - Speaking pace: {fallback['fluency']['wpm']} WPM
@@ -620,8 +682,7 @@ Return strictly valid JSON with this exact schema:
 }}
 If the candidate spoke cleanly without real grammar errors, return an empty grammar_mistakes array [] rather than inventing fake errors."""
 
-        resp = client.chat.completions.create(
-            model=model,
+        raw = _call_chat_llm(
             messages=[
                 {"role": "system", "content": "You are a precise interview coach. Output JSON only, no markdown fences."},
                 {"role": "user", "content": prompt},
@@ -629,7 +690,6 @@ If the candidate spoke cleanly without real grammar errors, return an empty gram
             max_tokens=900,
             temperature=0.3,
         )
-        raw = (resp.choices[0].message.content or "").strip()
         raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.I | re.S).strip()
         parsed = json.loads(raw)
 

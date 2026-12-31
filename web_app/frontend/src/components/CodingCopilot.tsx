@@ -500,7 +500,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: `Hi! I'm your AI Coding Agent for your ${role} interview. Ask me to explain code, debug errors, optimize complexity, or write solutions.`,
+      content: `Hi! I'm Ava, your AI Coding Assistant for your ${role} interview. Ask me to explain code, debug errors, optimize complexity, or write solutions.`,
       timestamp: new Date(),
     },
   ]);
@@ -895,7 +895,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
   const borderCol = isDark ? 'border-[#232830]' : 'border-slate-200';
 
   return (
-    <div className={`flex flex-col min-h-screen lg:h-screen lg:overflow-hidden font-sans ${bgMain}`}>
+    <div className={`ide-workspace flex flex-col min-h-screen lg:h-screen lg:overflow-hidden font-sans ${bgMain}`}>
       {/* TOP TOOLBAR (OneCompiler Style) */}
       <header className={`h-14 px-2 sm:px-4 border-b flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 z-40 ${bgBar}`}>
         {/* Left: Back + Brand */}
@@ -930,7 +930,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
             }`}
           >
             <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span>Assistant</span>
+            <span>Ava</span>
           </button>
 
           {/* Language Selector (opens OneCompiler-style modal) */}
@@ -1410,7 +1410,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
                   }`}
                 >
                   <Bot className="w-3.5 h-3.5 text-emerald-400" />
-                  Assistant
+                  Ava
                 </button>
               </div>
 
@@ -1663,7 +1663,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
                     type="text"
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="Ask AI to write, explain, or debug..."
+                    placeholder="Ask Ava to write, explain, or debug..."
                     className={`flex-1 h-10 px-3 rounded-lg border text-[13px] focus:outline-none focus:border-emerald-500 ${
                       isDark
                         ? 'bg-[#0b0d10] border-[#232830] text-slate-200 placeholder:text-slate-500'
@@ -1686,7 +1686,7 @@ const CodingCopilot: React.FC<CodingCopilotProps> = ({ onBack, role }) => {
       </div>
 
       {/* BOTTOM STATUS BAR (OneCompiler Style) */}
-      <footer className={`h-7 px-3 border-t flex items-center justify-between text-xs shrink-0 select-none ${bgBar} ${textMuted}`}>
+      <footer className={`ide-footer h-7 px-3 border-t flex items-center justify-between text-xs shrink-0 select-none ${bgBar} ${textMuted}`}>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span

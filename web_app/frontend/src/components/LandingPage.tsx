@@ -109,7 +109,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onStart, onNavigate }) => {
       {/* Hero Section */}
       <section
         aria-label="Introduction"
-        className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 lg:pt-32 pb-12 sm:pb-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12"
+        className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 lg:pt-16 pb-12 sm:pb-16 lg:pb-24 grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-12"
       >
         <div className="lg:col-span-5 space-y-6">
           <p className="text-xs font-bold uppercase tracking-wider text-blue-600">

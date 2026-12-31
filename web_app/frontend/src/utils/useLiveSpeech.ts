@@ -25,12 +25,14 @@ interface UseLiveSpeechOptions {
   onFinalText: (text: string) => void;
   onInterimText: (text: string) => void;
   getAudioLevel?: () => number;
+  preferServerStt?: boolean;
 }
 
-const MIN_CHUNK_MS = 1000;
-const MAX_CHUNK_MS = 3200;
-const IDLE_RESET_MS = 2000;
-const BACKUP_ROTATE_MS = 2800;
+const MIN_CHUNK_MS = 900;
+const MAX_CHUNK_MS = 3400;
+const IDLE_RESET_MS = 1800;
+const BACKUP_ROTATE_MS = 3200;
+const VOICE_THRESHOLD = 2;
 
 function pickAudioMimeType(): string {
   if (typeof MediaRecorder === 'undefined') return '';
@@ -72,6 +74,7 @@ export function useLiveSpeech({
   onFinalText,
   onInterimText,
   getAudioLevel,
+  preferServerStt = false,
 }: UseLiveSpeechOptions) {
   const [sttMode, setSttMode] = useState<SttEngineMode>('idle');
   const [sttHint, setSttHint] = useState<string>('');
@@ -79,6 +82,7 @@ export function useLiveSpeech({
   const sessionIdRef = useRef(0);
   const activeRef = useRef(false);
   const usingWhisperRef = useRef(false);
+  const forceServerSessionRef = useRef(false);
   const recognitionRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunkTimeoutRef = useRef<number | null>(null);
@@ -287,11 +291,11 @@ export function useLiveSpeech({
           if (lvl > slicePeak) slicePeak = lvl;
           const elapsed = Date.now() - startedAt;
 
-          if (slicePeak >= 4) {
-            if (lvl < 3) quietTicksAfterSpeech += 1;
+          if (slicePeak >= VOICE_THRESHOLD) {
+            if (lvl < VOICE_THRESHOLD) quietTicksAfterSpeech += 1;
             else quietTicksAfterSpeech = 0;
 
-            if (elapsed >= MIN_CHUNK_MS && quietTicksAfterSpeech >= 3) {
+            if (elapsed >= MIN_CHUNK_MS && quietTicksAfterSpeech >= 4) {
               stopSlice();
             }
           } else if (elapsed >= IDLE_RESET_MS) {
@@ -312,7 +316,7 @@ export function useLiveSpeech({
           }
           // Skip uploading silent slices so ambient noise never hallucinates phantom speech
           const hasMeter = Boolean(getAudioLevelRef.current);
-          const hadVoice = !hasMeter || slicePeak >= 4;
+          const hadVoice = !hasMeter || slicePeak >= VOICE_THRESHOLD;
           if (chunks.length > 0 && hadVoice) {
             const clip = new Blob(chunks, { type: mimeType || 'audio/webm' });
             enqueueAudioChunk(clip, opt, mimeType);
@@ -379,7 +383,7 @@ export function useLiveSpeech({
         recorder.onstop = () => {
           window.clearInterval(meterId);
           const hasMeter = Boolean(getAudioLevelRef.current);
-          const hadVoice = !hasMeter || backupPeak >= 4;
+          const hadVoice = !hasMeter || backupPeak >= VOICE_THRESHOLD;
           if (!discardBackupRef.current && chunks.length > 0 && hadVoice) {
             const clip = new Blob(chunks, { type: mimeType || 'audio/webm' });
             enqueueAudioChunk(clip, opt, mimeType);
@@ -457,8 +461,8 @@ export function useLiveSpeech({
       const SR =
         (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
-      // Use Whisper directly only for Auto-detect translation or when browser SpeechRecognition is unavailable
-      if (langOption.id === 'auto-translate' || !SR) {
+      // Use Whisper/server STT directly when selected non-default mic, prior fallback tripped, Auto-detect, or browser STT unavailable
+      if (preferServerStt || forceServerSessionRef.current || langOption.id === 'auto-translate' || !SR) {
         startWhisperLoop(stream, langOption, sessionId);
         return;
       }
@@ -522,7 +526,8 @@ export function useLiveSpeech({
         if (errCode === 'no-speech' || errCode === 'aborted') {
           if (heardAudio) {
             softErrorCount += 1;
-            if (!receivedBrowserResultRef.current && softErrorCount >= 2) {
+            if (!receivedBrowserResultRef.current && softErrorCount >= 1) {
+              forceServerSessionRef.current = true;
               if (streamRef.current && !usingWhisperRef.current) {
                 startWhisperLoop(streamRef.current, langOption, sessionId);
               }
@@ -531,6 +536,7 @@ export function useLiveSpeech({
           return;
         }
         console.warn('Browser SpeechRecognition fallback triggered:', errCode);
+        forceServerSessionRef.current = true;
         if (streamRef.current && !usingWhisperRef.current) {
           startWhisperLoop(streamRef.current, langOption, sessionId);
         }
@@ -576,7 +582,7 @@ export function useLiveSpeech({
         }, 3800);
       }
 
-      // Watchdog: switch to Whisper after 1.6s of voice if browser SpeechRecognition has produced nothing
+      // Watchdog: switch rapidly (~1.4s of voice) to server STT if browser SpeechRecognition produces nothing
       let activeAudioTicks = 0;
       watchdogRef.current = window.setInterval(() => {
         if (
@@ -592,11 +598,12 @@ export function useLiveSpeech({
           return;
         }
         const level = getAudioLevelRef.current ? getAudioLevelRef.current() : 0;
-        if (level >= 2) {
+        if (level >= VOICE_THRESHOLD) {
           heardAudio = true;
           activeAudioTicks += 1;
         }
-        if (activeAudioTicks >= 8 && streamRef.current) {
+        if (activeAudioTicks >= 7 && streamRef.current) {
+          forceServerSessionRef.current = true;
           if (watchdogRef.current !== null) {
             window.clearInterval(watchdogRef.current);
             watchdogRef.current = null;
@@ -605,7 +612,7 @@ export function useLiveSpeech({
         }
       }, 200);
     },
-    [langOption, startBackupCapture, startWhisperLoop, stop, stopBackupRecorder]
+    [langOption, preferServerStt, startBackupCapture, startWhisperLoop, stop, stopBackupRecorder]
   );
 
   useEffect(() => {

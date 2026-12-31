@@ -596,7 +596,7 @@ const GeneralInterview: React.FC<GeneralInterviewProps> = ({ onBack, role, jd })
             </div>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-3 tracking-tight">Generating Your Analysis...</h2>
-          <p className="text-sm sm:text-base text-slate-500 font-medium max-w-md">Our AI Career Coach is analyzing your speech, body language, and content structure.</p>
+          <p className="text-sm sm:text-base text-slate-500 font-medium max-w-md">Ava is analyzing your speech, body language, and content structure.</p>
         </div>
       );
     }

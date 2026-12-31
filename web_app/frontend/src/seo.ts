@@ -43,9 +43,9 @@ export const VIEW_SEO: Record<AppView, ViewSeoConfig> = {
   },
   preparation: {
     path: '/mock-interview',
-    title: 'AI Mock Interview Practice — General, HireVue & Phone | FirstInterview',
+    title: 'AI Mock Interview Practice — Warm Up, General & HireVue | FirstInterview',
     description:
-      'Select your target role and interview format—General, HireVue video analysis, or Phone audio interview—and get instant AI feedback.',
+      'Select your target role and interview format—Interview Warm Up, General, or HireVue video analysis—and get instant AI feedback.',
     robots: 'index, follow',
   },
   general_interview: {
@@ -64,9 +64,9 @@ export const VIEW_SEO: Record<AppView, ViewSeoConfig> = {
   },
   phone_interview: {
     path: '/phone-interview',
-    title: 'AI Phone Screen & Audio Interview Coach | FirstInterview',
+    title: 'AI Interview Warm Up & Voice Coach | FirstInterview',
     description:
-      'Practice audio-only recruiter phone screens with real-time AI response prompts and voice clarity insights.',
+      'Warm up with audio-only AI practice conversations, real-time transcription, and voice clarity insights.',
     robots: 'index, follow',
   },
   coding_copilot: {
