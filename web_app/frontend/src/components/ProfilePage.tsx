@@ -3,19 +3,33 @@ import {
   ArrowRight,
   Camera,
   Check,
+  ChevronRight,
   ExternalLink,
   Eye,
   EyeOff,
-  Lock,
+  KeyRound,
+  LifeBuoy,
+  LogOut,
   MessageSquare,
+  Mic,
   Moon,
   Plus,
+  Settings,
+  SlidersHorizontal,
   Sun,
   Upload,
+  UserCircle,
   X,
 } from 'lucide-react';
 import AvatarBadge, { AVATAR_PRESETS } from './AvatarBadge';
 import { apiUrl } from '../config/api';
+
+export type ProfileSection =
+  | 'personalization'
+  | 'profile'
+  | 'passwords'
+  | 'settings'
+  | 'help';
 
 export interface CandidateProfile {
   id?: string;
@@ -38,6 +52,8 @@ interface ProfilePageProps {
   onSignOut: () => void;
   isDark?: boolean;
   onToggleTheme?: () => void;
+  activeSection?: ProfileSection;
+  onSectionChange?: (section: ProfileSection) => void;
 }
 
 const TARGET_ROLES = [
@@ -83,9 +99,18 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
   onSignOut,
   isDark = false,
   onToggleTheme,
+  activeSection: controlledSection,
+  onSectionChange,
 }) => {
   const initialRole = profile.target_role || 'Software Engineer';
   const isPresetRole = TARGET_ROLES.includes(initialRole) && initialRole !== 'Other';
+
+  const [internalSection, setInternalSection] = useState<ProfileSection>('profile');
+  const activeSection = controlledSection ?? internalSection;
+  const selectSection = (next: ProfileSection) => {
+    setInternalSection(next);
+    onSectionChange?.(next);
+  };
 
   const [avatar, setAvatar] = useState(profile.avatar || 'avatar-1');
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
@@ -98,12 +123,20 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
   const [skillDraft, setSkillDraft] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState(profile.linkedin_url || '');
 
+  const [audioDevices, setAudioDevices] = useState<{ deviceId: string; label: string }[]>([]);
+  const [defaultMicId, setDefaultMicId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('firstinterview_mic_device_id') || '';
+    } catch {
+      return '';
+    }
+  });
+
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Inline password change disclosure
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  // Password form state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
@@ -112,6 +145,22 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
   const [pwError, setPwError] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((devs) => {
+        const inputs = devs
+          .filter((d) => d.kind === 'audioinput')
+          .map((d, idx) => ({
+            deviceId: d.deviceId,
+            label: d.label || `Microphone ${idx + 1}`,
+          }));
+        setAudioDevices(inputs);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const nextRole = profile.target_role || 'Software Engineer';
@@ -369,7 +418,6 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
       setCurrentPassword('');
       setNewPassword('');
       setPwMsg('Password updated.');
-      setShowPasswordForm(false);
     } catch (err: any) {
       setPwError(err.message || 'Could not update password.');
     } finally {
@@ -377,499 +425,666 @@ const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
+  const menuItems: Array<{
+    id: ProfileSection;
+    label: string;
+    icon: React.ReactNode;
+    hasChevron?: boolean;
+  }> = [
+    { id: 'personalization', label: 'Personalization', icon: <SlidersHorizontal className="w-4 h-4" /> },
+    { id: 'profile', label: 'Profile', icon: <UserCircle className="w-4 h-4" /> },
+    { id: 'passwords', label: 'Passwords', icon: <KeyRound className="w-4 h-4" /> },
+    { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
+  ];
+
   return (
-    <div className="min-h-[calc(100vh-80px)] bg-slate-50/50 py-10 sm:py-14 px-4 sm:px-6 animate-fade-in">
-      <div className="max-w-2xl mx-auto">
-        {/* Top Row */}
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold tracking-tight text-slate-900">
-            My Profile
-          </h2>
-          <div className="flex items-center gap-3">
-            {onToggleTheme && (
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="w-8 h-8 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700 hover:text-slate-900 hover:border-slate-400 transition-all active:scale-95"
-              >
-                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-            )}
+    <div className="max-w-4xl mx-auto py-8 sm:py-12 px-5 sm:px-8 animate-fade-in">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+        {/* Left Navigation Card */}
+        <aside className="md:col-span-4 rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex items-center gap-3">
+            <AvatarBadge avatarId={avatar} size="md" />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900 truncate">
+                {fullName.trim() || 'Your Profile'}
+              </p>
+              <p className="text-xs text-slate-500 truncate">{profile.email}</p>
+            </div>
+          </div>
+
+          <div className="p-2 space-y-0.5">
+            {menuItems.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectSection(item.id)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${
+                    isActive
+                      ? 'bg-slate-100 text-slate-900 font-semibold'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <span className={isActive ? 'text-slate-900' : 'text-slate-500'}>
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+
+            <div className="my-1.5 border-t border-slate-100" />
+
+            <button
+              type="button"
+              onClick={() => selectSection('help')}
+              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${
+                activeSection === 'help'
+                  ? 'bg-slate-100 text-slate-900 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              <span className="inline-flex items-center gap-3">
+                <LifeBuoy className="w-4 h-4 text-slate-500" />
+                <span>Help</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
+            </button>
+
             <button
               type="button"
               onClick={onSignOut}
-              className="px-4 py-1.5 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold transition-colors active:scale-95"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors text-left"
             >
-              Sign out
+              <LogOut className="w-4 h-4" />
+              <span>Log out</span>
             </button>
           </div>
-        </div>
+        </aside>
 
-        {/* Profile Card */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
-        {/* Clean Identity Header */}
-        <div className="flex items-center gap-5 pb-7 border-b border-slate-100">
-          <div className="relative shrink-0">
-            <AvatarBadge avatarId={avatar} size="xl" />
-            <button
-              type="button"
-              onClick={() => setShowAvatarPicker(true)}
-              aria-label="Change avatar"
-              title="Change avatar"
-              className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-all active:scale-95"
+        {/* Right Section Workspace Card */}
+        <div className="md:col-span-8 space-y-5">
+          {/* SECTION 1: PROFILE (Identity, Avatar, Personal Details, Links) */}
+          {activeSection === 'profile' && (
+            <form
+              onSubmit={handleSaveForm}
+              className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
             >
-              <Camera className="w-3.5 h-3.5" />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleCustomPhotoChange}
-              className="hidden"
-            />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight truncate">
-              {fullName.trim() || 'Your Profile'}
-            </h1>
-            <p className="text-sm text-slate-500 truncate mt-0.5">{profile.email}</p>
-            <p className="text-xs text-slate-400 mt-1">
-              {resolvedRole} · {experienceLevel}
-            </p>
-          </div>
-        </div>
-
-        {/* Minimal Single-Column Form */}
-        <form onSubmit={handleSaveForm} className="divide-y divide-slate-100">
-          {/* Section: Personal */}
-          <div className="py-7 space-y-5">
-            <div className="grid sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">Full Name</label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => {
-                    setFullName(e.target.value);
-                    setSavedMsg('');
-                    setErrorMsg('');
-                  }}
-                  placeholder="Your full name"
-                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
-                />
+              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+                <h1 className="text-sm font-bold text-slate-900">Profile</h1>
+                <span className="text-xs text-slate-400">Personal details</span>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">Phone</label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    setSavedMsg('');
-                    setErrorMsg('');
-                  }}
-                  placeholder="+91 98765 43210"
-                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Section: Role & Skills */}
-          <div className="py-7 space-y-5">
-            <div className="grid sm:grid-cols-2 gap-5">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">Target Role</label>
-                <select
-                  value={targetRole}
-                  onChange={(e) => {
-                    setTargetRole(e.target.value);
-                    setSavedMsg('');
-                    setErrorMsg('');
-                  }}
-                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900 transition-colors"
-                >
-                  {TARGET_ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-600">Experience</label>
-                <select
-                  value={experienceLevel}
-                  onChange={(e) => {
-                    setExperienceLevel(e.target.value);
-                    setSavedMsg('');
-                    setErrorMsg('');
-                  }}
-                  className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900 transition-colors"
-                >
-                  {EXPERIENCE_LEVELS.map((lvl) => (
-                    <option key={lvl} value={lvl}>
-                      {lvl}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {targetRole === 'Other' && (
-                <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-600">Custom Role</label>
-                  <input
-                    type="text"
-                    value={customRole}
-                    onChange={(e) => {
-                      setCustomRole(e.target.value);
-                      setSavedMsg('');
-                      setErrorMsg('');
-                    }}
-                    placeholder="e.g. DevOps Engineer, ML Engineer"
-                    className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2.5">
-              <label className="text-xs font-semibold text-slate-600">Skills</label>
-              {skillList.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {skillList.map((skill, idx) => (
-                    <span
-                      key={`${skill}-${idx}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-800"
-                    >
-                      {skill}
-                      <button
-                        type="button"
-                        onClick={() => removeSkill(idx)}
-                        aria-label={`Remove ${skill}`}
-                        className="text-slate-400 hover:text-slate-900 transition-colors"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={skillDraft}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val.includes(',')) {
-                      commitSkillDraft(val);
-                    } else {
-                      setSkillDraft(val);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      commitSkillDraft();
-                    }
-                  }}
-                  placeholder="Add a skill and press Enter"
-                  className="flex-1 h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={() => commitSkillDraft()}
-                  disabled={!skillDraft.trim()}
-                  className="px-3.5 h-11 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-400 transition-colors inline-flex items-center gap-1 disabled:opacity-40"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add
-                </button>
-              </div>
-              {suggestedSkills.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  {suggestedSkills.map((s) => (
+              <div className="p-6 space-y-6">
+                {/* Identity & Avatar Picker Trigger */}
+                <div className="flex items-center gap-4 pb-5 border-b border-slate-100">
+                  <div className="relative shrink-0">
+                    <AvatarBadge avatarId={avatar} size="xl" />
                     <button
-                      key={s}
                       type="button"
-                      onClick={() => addSkills([s])}
-                      className="px-2.5 py-0.5 rounded-full border border-dashed border-slate-300 text-[11px] font-medium text-slate-500 hover:border-slate-500 hover:text-slate-900 transition-colors"
+                      onClick={() => setShowAvatarPicker(true)}
+                      aria-label="Change avatar"
+                      title="Change avatar"
+                      className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-all"
                     >
-                      + {s}
+                      <Camera className="w-3.5 h-3.5" />
                     </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Section: Links */}
-          <div className="py-7">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600">LinkedIn / Portfolio</label>
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  value={linkedinUrl}
-                  onChange={(e) => {
-                    setLinkedinUrl(e.target.value);
-                    setSavedMsg('');
-                    setErrorMsg('');
-                  }}
-                  placeholder="https://linkedin.com/in/username"
-                  className="flex-1 h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
-                />
-                {safeLinkedinHref && (
-                  <a
-                    href={safeLinkedinHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open LinkedIn or portfolio link"
-                    title="Open link"
-                    className="w-11 h-11 shrink-0 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:border-slate-400 transition-colors"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Minimal Save Footer */}
-          <div className="pt-6 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs font-medium min-h-[1rem]">
-              {errorMsg ? (
-                <span className="text-rose-600">{errorMsg}</span>
-              ) : savedMsg ? (
-                <span className="text-emerald-600">{savedMsg}</span>
-              ) : hasUnsavedChanges ? (
-                <span className="text-amber-600">Unsaved changes</span>
-              ) : null}
-            </div>
-
-            <div className="flex items-center gap-3 ml-auto">
-              {hasUnsavedChanges && (
-                <button
-                  type="button"
-                  onClick={handleResetForm}
-                  disabled={saving}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
-                >
-                  Discard
-                </button>
-              )}
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-7 py-2.5 bg-slate-950 text-white rounded-full font-semibold text-sm hover:bg-slate-800 transition-all active:scale-95 disabled:opacity-60"
-              >
-                {saving ? 'Saving...' : 'Save changes'}
-              </button>
-            </div>
-          </div>
-        </form>
-        </div>
-
-        {/* Support / Contact Card (distinct light-grey rounded pill strip between Info and Password cards) */}
-        <div className="mt-4 bg-slate-100 border border-slate-200 rounded-3xl sm:rounded-full px-6 py-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-blue-600 shrink-0">
-                <MessageSquare className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Facing any issues with the website?
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Reach out directly to the founder for support or feedback.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('contact')}
-              className="px-5 py-2 rounded-full bg-slate-200 hover:bg-slate-300/80 border border-slate-300/80 text-xs font-semibold text-slate-900 transition-colors inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto active:scale-95"
-            >
-              Contact Us
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Separate Password Card */}
-        <div className="mt-4 bg-white border border-slate-200 rounded-2xl px-6 py-5 shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0">
-                <Lock className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Password</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {pwMsg ? (
-                    <span className="text-emerald-600 font-medium">{pwMsg}</span>
-                  ) : (
-                    'Update your account login password.'
-                  )}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setShowPasswordForm((prev) => !prev);
-                setPwError('');
-                setPwMsg('');
-              }}
-              className="px-4 py-2 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-900 transition-colors shrink-0 self-start sm:self-auto"
-            >
-              {showPasswordForm ? 'Cancel' : 'Change password'}
-            </button>
-          </div>
-
-          {showPasswordForm && (
-            <div className="mt-5 pt-5 border-t border-slate-100 space-y-4">
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-600">Current password</label>
-                  <div className="relative">
                     <input
-                      type={showPasswords ? 'text' : 'password'}
-                      value={currentPassword}
-                      onChange={(e) => {
-                        setCurrentPassword(e.target.value);
-                        setPwError('');
-                      }}
-                      placeholder="Enter current password"
-                      className="w-full h-11 pl-3.5 pr-10 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleCustomPhotoChange}
+                      className="hidden"
                     />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-bold text-slate-900 truncate">
+                      {fullName.trim() || 'Your Profile'}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500 truncate">{profile.email}</p>
                     <button
                       type="button"
-                      onClick={() => setShowPasswords((p) => !p)}
-                      aria-label={showPasswords ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      onClick={() => setShowAvatarPicker(true)}
+                      className="text-xs font-semibold text-blue-600 hover:underline mt-1"
                     >
-                      {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      Change photo or avatar
                     </button>
                   </div>
                 </div>
 
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600">Full Name</label>
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => {
+                        setFullName(e.target.value);
+                        setSavedMsg('');
+                        setErrorMsg('');
+                      }}
+                      placeholder="Your full name"
+                      className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600">Phone</label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        setSavedMsg('');
+                        setErrorMsg('');
+                      }}
+                      placeholder="+91 98765 43210"
+                      className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-600">New password</label>
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    value={newPassword}
-                    onChange={(e) => {
-                      setNewPassword(e.target.value);
-                      setPwError('');
-                    }}
-                    placeholder="Minimum 6 characters"
-                    className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
-                  />
+                  <label className="text-xs font-semibold text-slate-600">LinkedIn / Portfolio</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="url"
+                      value={linkedinUrl}
+                      onChange={(e) => {
+                        setLinkedinUrl(e.target.value);
+                        setSavedMsg('');
+                        setErrorMsg('');
+                      }}
+                      placeholder="https://linkedin.com/in/username"
+                      className="flex-1 h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                    />
+                    {safeLinkedinHref && (
+                      <a
+                        href={safeLinkedinHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Open LinkedIn or portfolio link"
+                        title="Open link"
+                        className="w-11 h-11 shrink-0 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:border-slate-400 transition-colors"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Save Footer */}
+                <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs font-medium min-h-[1rem]">
+                    {errorMsg ? (
+                      <span className="text-rose-600">{errorMsg}</span>
+                    ) : savedMsg ? (
+                      <span className="text-emerald-600">{savedMsg}</span>
+                    ) : hasUnsavedChanges ? (
+                      <span className="text-amber-600">Unsaved changes</span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-3 ml-auto">
+                    {hasUnsavedChanges && (
+                      <button
+                        type="button"
+                        onClick={handleResetForm}
+                        disabled={saving}
+                        className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+                      >
+                        Discard
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-6 py-2.5 bg-slate-900 text-white rounded-xl font-semibold text-xs sm:text-sm hover:bg-slate-800 transition-colors disabled:opacity-60"
+                    >
+                      {saving ? 'Saving...' : 'Save changes'}
+                    </button>
+                  </div>
                 </div>
               </div>
+            </form>
+          )}
 
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs font-medium text-rose-600">{pwError}</span>
-                <button
-                  type="button"
-                  onClick={handleChangePassword}
-                  disabled={pwSaving}
-                  className="px-6 py-2 rounded-full bg-slate-950 text-white text-xs font-semibold hover:bg-slate-800 transition-all active:scale-95 disabled:opacity-60"
-                >
-                  {pwSaving ? 'Updating...' : 'Update password'}
-                </button>
+          {/* SECTION 2: PERSONALIZATION (Target Role, Experience, Skills) */}
+          {activeSection === 'personalization' && (
+            <form
+              onSubmit={handleSaveForm}
+              className="bg-white border border-slate-200 rounded-2xl overflow-hidden"
+            >
+              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+                <h1 className="text-sm font-bold text-slate-900">Personalization</h1>
+                <span className="text-xs text-slate-400">Tailors your practice rounds</span>
+              </div>
+
+              <div className="p-6 space-y-5">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600">Target Role</label>
+                    <select
+                      value={targetRole}
+                      onChange={(e) => {
+                        setTargetRole(e.target.value);
+                        setSavedMsg('');
+                        setErrorMsg('');
+                      }}
+                      className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900 transition-colors"
+                    >
+                      {TARGET_ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600">Experience</label>
+                    <select
+                      value={experienceLevel}
+                      onChange={(e) => {
+                        setExperienceLevel(e.target.value);
+                        setSavedMsg('');
+                        setErrorMsg('');
+                      }}
+                      className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900 transition-colors"
+                    >
+                      {EXPERIENCE_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {targetRole === 'Other' && (
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <label className="text-xs font-semibold text-slate-600">Custom Role</label>
+                      <input
+                        type="text"
+                        value={customRole}
+                        onChange={(e) => {
+                          setCustomRole(e.target.value);
+                          setSavedMsg('');
+                          setErrorMsg('');
+                        }}
+                        placeholder="e.g. DevOps Engineer, ML Engineer"
+                        className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="text-xs font-semibold text-slate-600">Skills</label>
+                  {skillList.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {skillList.map((skill, idx) => (
+                        <span
+                          key={`${skill}-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-800"
+                        >
+                          {skill}
+                          <button
+                            type="button"
+                            onClick={() => removeSkill(idx)}
+                            aria-label={`Remove ${skill}`}
+                            className="text-slate-400 hover:text-slate-900 transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={skillDraft}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val.includes(',')) {
+                          commitSkillDraft(val);
+                        } else {
+                          setSkillDraft(val);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitSkillDraft();
+                        }
+                      }}
+                      placeholder="Add a skill and press Enter"
+                      className="flex-1 h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => commitSkillDraft()}
+                      disabled={!skillDraft.trim()}
+                      className="px-3.5 h-11 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-400 transition-colors inline-flex items-center gap-1 disabled:opacity-40"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add
+                    </button>
+                  </div>
+
+                  {suggestedSkills.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {suggestedSkills.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => addSkills([s])}
+                          className="px-2.5 py-0.5 rounded-full border border-dashed border-slate-300 text-[11px] font-medium text-slate-500 hover:border-slate-500 hover:text-slate-900 transition-colors"
+                        >
+                          + {s}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Save Footer */}
+                <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs font-medium min-h-[1rem]">
+                    {errorMsg ? (
+                      <span className="text-rose-600">{errorMsg}</span>
+                    ) : savedMsg ? (
+                      <span className="text-emerald-600">{savedMsg}</span>
+                    ) : hasUnsavedChanges ? (
+                      <span className="text-amber-600">Unsaved changes</span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-3 ml-auto">
+                    {hasUnsavedChanges && (
+                      <button
+                        type="button"
+                        onClick={handleResetForm}
+                        disabled={saving}
+                        className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+                      >
+                        Discard
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="px-6 py-2.5 bg-slate-900 text-white rounded-xl font-semibold text-xs sm:text-sm hover:bg-slate-800 transition-colors disabled:opacity-60"
+                    >
+                      {saving ? 'Saving...' : 'Save changes'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* SECTION 3: PASSWORDS (Key Icon) */}
+          {activeSection === 'passwords' && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+                <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <KeyRound className="w-4 h-4 text-slate-600" />
+                  <span>Passwords</span>
+                </span>
+                <span className="text-xs text-slate-400">Account security</span>
+              </div>
+
+              <div className="p-6 space-y-5">
+                <p className="text-xs sm:text-sm text-slate-500">
+                  Update the login password for <span className="font-medium text-slate-800">{profile.email}</span>.
+                </p>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600">Current password</label>
+                    <div className="relative">
+                      <input
+                        type={showPasswords ? 'text' : 'password'}
+                        value={currentPassword}
+                        onChange={(e) => {
+                          setCurrentPassword(e.target.value);
+                          setPwError('');
+                        }}
+                        placeholder="Enter current password"
+                        className="w-full h-11 pl-3.5 pr-10 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswords((p) => !p)}
+                        aria-label={showPasswords ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      >
+                        {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-600">New password</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => {
+                        setNewPassword(e.target.value);
+                        setPwError('');
+                      }}
+                      placeholder="Minimum 6 characters"
+                      className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-900 transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs font-medium min-h-[1rem]">
+                    {pwError ? (
+                      <span className="text-rose-600">{pwError}</span>
+                    ) : pwMsg ? (
+                      <span className="text-emerald-600">{pwMsg}</span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleChangePassword}
+                    disabled={pwSaving}
+                    className="px-6 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 transition-colors disabled:opacity-60"
+                  >
+                    {pwSaving ? 'Updating...' : 'Update password'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 4: SETTINGS (Appearance Theme & Audio Device) */}
+          {activeSection === 'settings' && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+                <h1 className="text-sm font-bold text-slate-900">Settings</h1>
+                <span className="text-xs text-slate-400">Preferences</span>
+              </div>
+
+              <div className="p-6 divide-y divide-slate-100">
+                {onToggleTheme && (
+                  <div className="pb-5 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900">Appearance</div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Currently using {isDark ? 'Dark' : 'Light'} mode across the workspace.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onToggleTheme}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-slate-300 transition-colors shrink-0"
+                    >
+                      {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                      <span>{isDark ? 'Switch to Light' : 'Switch to Dark'}</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="pt-5 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Mic className="w-4 h-4 text-slate-500" />
+                    <label className="text-sm font-semibold text-slate-900">
+                      Default Microphone
+                    </label>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Used for Interview Warm Up and voice practice rounds.
+                  </p>
+                  <select
+                    value={defaultMicId}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDefaultMicId(next);
+                      try {
+                        if (next) localStorage.setItem('firstinterview_mic_device_id', next);
+                        else localStorage.removeItem('firstinterview_mic_device_id');
+                      } catch {
+                        // ignore storage errors
+                      }
+                    }}
+                    className="w-full h-11 px-3.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-slate-900 transition-colors"
+                  >
+                    <option value="">System Default Microphone</option>
+                    {audioDevices.map((d) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 5: HELP (Contact Founder / Support) */}
+          {activeSection === 'help' && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+                <h1 className="text-sm font-bold text-slate-900">Help</h1>
+                <span className="text-xs text-slate-400">Support</span>
+              </div>
+
+              <div className="p-6">
+                <div className="bg-slate-100 border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-blue-600 shrink-0">
+                      <MessageSquare className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Facing any issues with the website?
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Reach out directly to the founder for support or feedback.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.('contact')}
+                    className="px-5 py-2 rounded-xl bg-white border border-slate-300/80 hover:border-slate-400 text-xs font-semibold text-slate-900 transition-colors inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                  >
+                    Contact Us
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Avatar Picker Modal Card */}
-        {showAvatarPicker && (
+      {/* Avatar Picker Modal Card */}
+      {showAvatarPicker && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setShowAvatarPicker(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="avatar-picker-title"
+        >
           <div
-            className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in"
-            onClick={() => setShowAvatarPicker(false)}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="avatar-picker-title"
+            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
           >
-            <div
-              className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                  <h2 id="avatar-picker-title" className="text-base font-bold text-slate-900">
-                    Choose an avatar
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Pick one below or upload your own photo
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAvatarPicker(false)}
-                  aria-label="Close avatar picker"
-                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 id="avatar-picker-title" className="text-base font-bold text-slate-900">
+                  Choose an avatar
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Pick one below or upload your own photo
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowAvatarPicker(false)}
+                aria-label="Close avatar picker"
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-              <div className="p-5 sm:p-6 max-h-[60vh] overflow-y-auto">
-                <div className="grid grid-cols-4 sm:grid-cols-5 gap-3 justify-items-center">
-                  {AVATAR_PRESETS.map((preset) => {
-                    const isSelected = avatar === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleAvatarSelect(preset.id)}
-                        title={preset.label}
-                        className={`relative rounded-full p-0.5 transition-all active:scale-95 ${
-                          isSelected
-                            ? 'ring-2 ring-slate-900 ring-offset-2'
-                            : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-1'
-                        }`}
-                      >
-                        <AvatarBadge avatarId={preset.id} size="md" />
-                        {isSelected && (
-                          <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center shadow">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Upload photo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowAvatarPicker(false)}
-                  className="px-4 py-2 rounded-full text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
-                >
-                  Cancel
-                </button>
+            <div className="p-5 sm:p-6 max-h-[60vh] overflow-y-auto">
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-3 justify-items-center">
+                {AVATAR_PRESETS.map((preset) => {
+                  const isSelected = avatar === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handleAvatarSelect(preset.id)}
+                      title={preset.label}
+                      className={`relative rounded-full p-0.5 transition-all active:scale-95 ${
+                        isSelected
+                          ? 'ring-2 ring-slate-900 ring-offset-2'
+                          : 'hover:ring-2 hover:ring-slate-300 hover:ring-offset-1'
+                      }`}
+                    >
+                      <AvatarBadge avatarId={preset.id} size="md" />
+                      {isSelected && (
+                        <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center shadow">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
+
+            <div className="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Upload photo
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAvatarPicker(false)}
+                className="px-4 py-2 rounded-full text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

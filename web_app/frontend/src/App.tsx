@@ -1,17 +1,22 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
-  BookOpen,
-  Video,
-  FileText,
-  Briefcase,
-  Paperclip,
-
-  ChevronDown,
- 
   Book,
-  File,
+  BookOpen,
+  Briefcase,
+  ChevronDown,
+  ChevronRight,
   Edit3,
+  File,
+  FileText,
+  KeyRound,
+  LifeBuoy,
+  LogOut,
   Menu,
+  Paperclip,
+  Settings,
+  SlidersHorizontal,
+  UserCircle,
+  Video,
   X
 } from 'lucide-react'
 import InterviewRecorder from './components/InterviewRecorder'
@@ -29,7 +34,7 @@ import RoleSelection from './components/RoleSelection'
 import ResumeIntegration from './components/ResumeIntegration'
 import AuthModal from './components/AuthModal'
 import SignUpPage from './components/SignUpPage'
-import ProfilePage, { type CandidateProfile } from './components/ProfilePage'
+import ProfilePage, { type CandidateProfile, type ProfileSection } from './components/ProfilePage'
 import AvatarBadge from './components/AvatarBadge'
 import NotFoundPage from './components/NotFoundPage'
 import ComingSoonPage from './components/ComingSoonPage'
@@ -79,6 +84,9 @@ function App() {
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [profileSection, setProfileSection] = useState<ProfileSection>('profile');
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const [comingSoonFeature, setComingSoonFeature] = useState('');
   const [pendingView, setPendingView] = useState<View | null>(null);
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -97,6 +105,32 @@ function App() {
       // ignore storage quota errors
     }
   }, [isDark]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [profileMenuOpen]);
+
+  const openProfileSection = (section: ProfileSection) => {
+    setProfileSection(section);
+    setProfileMenuOpen(false);
+    setMobileMenuOpen(false);
+    setView('profile');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const toggleTheme = () => setIsDark((prev) => !prev);
 
@@ -582,18 +616,96 @@ function App() {
 
               <div className="flex items-center gap-2 sm:gap-4">
                 {userEmail ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setView('profile');
-                    }}
-                    className="rounded-full p-0.5 ring-2 ring-slate-200 hover:ring-indigo-500 transition-all active:scale-95"
-                    aria-label="Open profile"
-                    title="Profile"
-                  >
-                    <AvatarBadge avatarId={userProfile?.avatar} size="sm" />
-                  </button>
+                  <div className="relative" ref={profileMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        setProfileMenuOpen((prev) => !prev);
+                      }}
+                      className="rounded-full p-0.5 ring-2 ring-slate-200 hover:ring-indigo-500 transition-all active:scale-95"
+                      aria-label="Open profile menu"
+                      aria-expanded={profileMenuOpen}
+                      title="Profile"
+                    >
+                      <AvatarBadge avatarId={userProfile?.avatar} size="sm" />
+                    </button>
+
+                    {profileMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute right-0 mt-2.5 w-60 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 z-50 animate-fade-in"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileSection('personalization')}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                        >
+                          <SlidersHorizontal className="w-4 h-4 text-slate-500" />
+                          <span>Personalization</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileSection('profile')}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                        >
+                          <UserCircle className="w-4 h-4 text-slate-500" />
+                          <span>Profile</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileSection('passwords')}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                        >
+                          <KeyRound className="w-4 h-4 text-slate-500" />
+                          <span>Passwords</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileSection('settings')}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                        >
+                          <Settings className="w-4 h-4 text-slate-500" />
+                          <span>Settings</span>
+                        </button>
+
+                        <div className="my-1.5 border-t border-slate-100" />
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileSection('help')}
+                          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                        >
+                          <span className="inline-flex items-center gap-3">
+                            <LifeBuoy className="w-4 h-4 text-slate-500" />
+                            <span>Help</span>
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-slate-400" />
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            handleLogout();
+                          }}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition-colors text-left"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          <span>Log out</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <button
                     onClick={startInterview}
@@ -781,6 +893,8 @@ function App() {
             onSignOut={handleLogout}
             isDark={isDark}
             onToggleTheme={toggleTheme}
+            activeSection={profileSection}
+            onSectionChange={setProfileSection}
           />
         )}
 
