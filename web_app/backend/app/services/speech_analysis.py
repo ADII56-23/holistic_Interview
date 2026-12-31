@@ -178,7 +178,7 @@ class SpeechAnalyzer:
         buf.seek(0)
         return buf
 
-    def _transcribe_with_openai(self, audio: np.ndarray, lang_code: str) -> Optional[str]:
+    def _transcribe_with_openai(self, audio: np.ndarray, lang_code: Optional[str]) -> Optional[str]:
         """Uses OpenAI whisper-1 when configured; trips circuit breaker on quota/auth errors."""
         if time.time() < self._openai_disabled_until:
             return None
@@ -193,12 +193,16 @@ class SpeechAnalyzer:
 
             wav_buf = self._pcm_float_to_wav_bytes(audio)
             client = OpenAI(api_key=openai_key, timeout=4.0, max_retries=0)
-            resp = client.audio.transcriptions.create(
-                model="whisper-1",
-                file=wav_buf,
-                language=lang_code,
-                temperature=0.0,
-            )
+            transcription_args = {
+                "model": "whisper-1",
+                "file": wav_buf,
+                "temperature": 0.0,
+            }
+            # Omit the language parameter for auto mode so Whisper can detect Hindi/English
+            # code-switching instead of being forced to interpret all audio as English.
+            if lang_code:
+                transcription_args["language"] = lang_code
+            resp = client.audio.transcriptions.create(**transcription_args)
             return (getattr(resp, "text", None) or "").strip()
         except Exception as e:
             err_str = str(e)
@@ -226,10 +230,19 @@ class SpeechAnalyzer:
 
             wav_buf = self._pcm_float_to_wav_bytes(audio)
             b64_audio = base64.b64encode(wav_buf.getvalue()).decode("ascii")
+            language_instruction = (
+                f" The dominant/expected language is {lang_code}."
+                if lang_code else
+                " The speaker may naturally switch between Hindi and English (Hinglish)."
+            )
             prompt = (
-                f"Transcribe the spoken audio verbatim in natural English ({lang_code}), "
-                "preserving technical terms, names, and punctuation accurately. "
-                "Do not add commentary or filler. If there is only silence, breathing, or background noise, output exactly: EMPTY"
+                "Transcribe the audio verbatim in the same languages the speaker uses. "
+                "Preserve Hindi words in Hindi (Devanagari) where spoken in Hindi and English words "
+                "in English; preserve natural Hindi-English code-switching. Do not translate, paraphrase, "
+                "or rewrite the speech into English. Preserve technical terms, product names, and proper nouns. "
+                + language_instruction +
+                " Do not add commentary. If there is only silence, breathing, or background noise, "
+                "output exactly: EMPTY"
             )
             url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={gem_key}"
             resp = httpx.post(
@@ -304,7 +317,9 @@ class SpeechAnalyzer:
         y = self._prepare_speech_audio(y)
 
         want_translate = task == "translate"
-        lang_code = language.split("-")[0].lower() if language and language not in ("auto", "all") else "en"
+        # None means automatic language detection. Do not silently coerce auto to English:
+        # doing so causes Hindi portions of Hinglish speech to be misheard as English words.
+        lang_code = language.split("-")[0].lower() if language and language not in ("auto", "all") else None
         hallucinations = {
             ".", "..", "...", "you", "you.", "thank you", "thank you.",
             "thanks for watching", "thanks for watching.", "bye", "bye.",
@@ -340,7 +355,11 @@ class SpeechAnalyzer:
             "no_speech_threshold": 0.5,
             "logprob_threshold": -1.0,
             "condition_on_previous_text": False,
-            "initial_prompt": "Technical job interview answer in clear English.",
+            "initial_prompt": (
+                "Technical job interview conversation with natural Hindi-English code-switching. "
+                "Transcribe verbatim in the languages spoken; do not translate Hindi into English. "
+                "Keep technical terms, framework names, and product names accurate."
+            ),
         }
 
         result = self.asr_model.transcribe(y, **transcribe_kwargs)

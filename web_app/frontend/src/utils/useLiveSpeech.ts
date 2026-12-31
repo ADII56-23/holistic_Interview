@@ -473,10 +473,14 @@ export function useLiveSpeech({
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       const browserLocale = typeof navigator !== 'undefined' ? navigator.language : '';
+      // Keep the Hinglish mode on the Indian English locale instead of inheriting
+      // the browser's generic en-US locale, which can be less suitable for Indian accents.
       recognition.lang =
-        !langOption.translateToEnglish && browserLocale && browserLocale.toLowerCase().startsWith('en-')
-          ? browserLocale
-          : langOption.speechLang;
+        langOption.id === 'hinglish'
+          ? 'en-IN'
+          : (!langOption.translateToEnglish && browserLocale && browserLocale.toLowerCase().startsWith('en-')
+              ? browserLocale
+              : langOption.speechLang);
 
       let heardAudio = false;
       let softErrorCount = 0;
