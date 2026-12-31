@@ -1714,8 +1714,11 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
               <textarea
                 rows={2}
-                value={typedDraft}
+                value={liveDraftText}
                 onChange={(e) => {
+                  // Editing the draft takes ownership from interim recognition text.
+                  interimRef.current = '';
+                  setInterimText('');
                   typedDraftRef.current = e.target.value;
                   setTypedDraft(e.target.value);
                 }}
