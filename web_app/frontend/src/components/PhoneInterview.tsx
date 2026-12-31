@@ -251,7 +251,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
   }, []);
 
   const { startSpeech, stopSpeech, sttHint } = useLiveSpeech({
-    languageId: 'hinglish-english',
+    languageId: 'hinglish',
     onFinalText: handleFinalSpeech,
     onInterimText: handleInterimSpeech,
     getAudioLevel: () => realVolumeRef.current,
