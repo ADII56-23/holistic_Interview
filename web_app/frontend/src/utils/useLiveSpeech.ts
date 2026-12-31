@@ -12,6 +12,7 @@ export interface SpeechLanguageOption {
 export const SPEECH_LANGUAGE_OPTIONS: SpeechLanguageOption[] = [
   { id: 'en-US', label: 'English (US)', speechLang: 'en-US', whisperLang: 'en', translateToEnglish: false },
   { id: 'en-IN', label: 'English (IN)', speechLang: 'en-IN', whisperLang: 'en', translateToEnglish: false },
+  { id: 'hinglish-english', label: 'Hinglish -> English', speechLang: 'en-IN', whisperLang: 'auto', translateToEnglish: true },
   { id: 'auto-translate', label: 'Auto -> English', speechLang: 'en-US', whisperLang: 'auto', translateToEnglish: true },
   { id: 'hi-translate', label: 'Hindi -> English', speechLang: 'hi-IN', whisperLang: 'hi', translateToEnglish: true },
   { id: 'es-translate', label: 'Spanish -> English', speechLang: 'es-ES', whisperLang: 'es', translateToEnglish: true },
