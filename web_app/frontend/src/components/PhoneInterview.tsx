@@ -255,7 +255,7 @@ const PhoneInterview: React.FC<PhoneInterviewProps> = ({
     onFinalText: handleFinalSpeech,
     onInterimText: handleInterimSpeech,
     getAudioLevel: () => realVolumeRef.current,
-    preferServerStt: Boolean(selectedMicId),
+    // Prefer browser interim results for responsive live captions. Server STT remains the fallback.
   });
 
   const revokeRecordingUrls = useCallback((list: CandidateRecording[]) => {
