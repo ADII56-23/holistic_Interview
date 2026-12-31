@@ -112,6 +112,7 @@ def translate_text_to_english(text: str, source_lang: Optional[str] = None) -> s
 class SpeechAnalyzer:
     def __init__(self, model_name: str = "base"):
         self._openai_disabled_until: float = 0.0
+        self._gemini_disabled_until: float = 0.0
         if whisper is None:
             print("Local openai-whisper package not installed; using cloud/fallback speech pipeline.")
             self.asr_model = None
@@ -206,7 +207,60 @@ class SpeechAnalyzer:
                 print("⚠️ OpenAI Whisper credits exhausted / unauthorized — switched directly to local Whisper (skipping OpenAI retries).")
             else:
                 self._openai_disabled_until = time.time() + 60.0
-                print(f"OpenAI Whisper temporary fallback to local model: {e}")
+                print(f"OpenAI Whisper temporary fallback to cloud/local: {e}")
+            return None
+
+    def _transcribe_with_gemini(self, audio: np.ndarray, lang_code: str) -> Optional[str]:
+        """Uses Gemini native audio understanding when available for accurate accented/technical STT."""
+        if time.time() < self._gemini_disabled_until:
+            return None
+
+        try:
+            import base64
+            import httpx
+            from app.core.config import settings
+
+            gem_key = _clean_api_key(settings.GEMINI_API_KEY or os.getenv("GEMINI_API_KEY", ""))
+            if not gem_key:
+                return None
+
+            wav_buf = self._pcm_float_to_wav_bytes(audio)
+            b64_audio = base64.b64encode(wav_buf.getvalue()).decode("ascii")
+            prompt = (
+                f"Transcribe the spoken audio verbatim in natural English ({lang_code}), "
+                "preserving technical terms, names, and punctuation accurately. "
+                "Do not add commentary or filler. If there is only silence, breathing, or background noise, output exactly: EMPTY"
+            )
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={gem_key}"
+            resp = httpx.post(
+                url,
+                json={
+                    "contents": [
+                        {
+                            "parts": [
+                                {"text": prompt},
+                                {"inline_data": {"mime_type": "audio/wav", "data": b64_audio}},
+                            ]
+                        }
+                    ],
+                    "generationConfig": {"temperature": 0.0, "maxOutputTokens": 250},
+                },
+                timeout=10.0,
+            )
+            if resp.status_code in (401, 403, 404, 429):
+                self._gemini_disabled_until = time.time() + 900.0
+                print(f"Gemini audio STT unavailable ({resp.status_code}), falling back.")
+                return None
+            resp.raise_for_status()
+            data = resp.json()
+            parts = (data.get("candidates") or [{}])[0].get("content", {}).get("parts") or []
+            raw = " ".join(str(p.get("text") or "") for p in parts).strip()
+            if not raw or raw.upper() == "EMPTY":
+                return ""
+            return raw
+        except Exception as e:
+            self._gemini_disabled_until = time.time() + 60.0
+            print(f"Gemini audio STT temporary fallback: {e}")
             return None
 
     def _prepare_speech_audio(self, y: np.ndarray) -> np.ndarray:
@@ -242,8 +296,8 @@ class SpeechAnalyzer:
         rms = float(np.sqrt(np.mean(np.square(y)))) if len(y) > 0 else 0.0
         peak95 = float(np.percentile(np.abs(y), 95)) if len(y) > 0 else 0.0
 
-        # Strict energy gate: skip silence / steady room hum so Whisper never hallucinates on silence
-        if duration < 0.25 or (rms < 0.005 and peak95 < 0.015):
+        # Strict energy gate: skip dead silence while keeping quiet Bluetooth headset speech
+        if duration < 0.25 or (rms < 0.002 and peak95 < 0.008):
             return {"text": "", "language": language or "en", "rms": round(rms, 4)}
 
         y = self._prepare_speech_audio(y)
@@ -258,6 +312,9 @@ class SpeechAnalyzer:
 
         # 1. Try OpenAI whisper-1 when funded & active
         cloud_text = None if want_translate else self._transcribe_with_openai(y, lang_code)
+        # 2. Try Gemini native audio transcription when OpenAI is unavailable/exhausted
+        if cloud_text is None and not want_translate:
+            cloud_text = self._transcribe_with_gemini(y, lang_code)
         if cloud_text is not None:
             cleaned_cloud = re.sub(r"\[[^\]]*\]|\([^)]*\)|♪", "", cloud_text).strip()
             if cleaned_cloud.lower().strip(" .!?,") in {h.strip(".") for h in hallucinations} and rms < 0.025:

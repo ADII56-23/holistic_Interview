@@ -872,16 +872,13 @@ function App() {
         )}
 
         {isAuthenticated && view === 'phone_interview' && (
-          <div className="bg-slate-50 min-h-[calc(100vh-80px)]">
-            <PhoneInterview
-              key={userScopeKey}
-              role={interviewRole}
-              jd={selectedJD}
-              defaultName={userProfile?.full_name || ''}
-              defaultEmail={userEmail || ''}
-              onBack={() => setView('preparation_hub')}
-            />
-          </div>
+          <PhoneInterview
+            key={`${userScopeKey}-${userProfile?.target_role || ''}`}
+            role={userProfile?.target_role?.trim() || ''}
+            defaultName={userProfile?.full_name || ''}
+            defaultEmail={userEmail || ''}
+            onBack={() => setView('preparation_hub')}
+          />
         )}
       </main>
 

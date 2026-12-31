@@ -77,11 +77,26 @@
     animation-play-state: paused;
 }
 
+@keyframes voiceWave {
+    0%, 100% {
+        transform: scaleY(0.32);
+    }
+    50% {
+        transform: scaleY(1);
+    }
+}
+
+.voice-bar {
+    animation: voiceWave 0.72s ease-in-out infinite;
+    transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .animate-role-swap,
     .animate-soft-marquee,
     .animate-soft-float,
-    .animate-soft-enter {
+    .animate-soft-enter,
+    .voice-bar {
         animation: none;
     }
 }
@@ -439,4 +454,55 @@ html.dark .shadow-xl,
 html.dark .shadow-2xl,
 html.dark .shadow-sm {
     box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+/* Auto-hide scrollbars across all pages & containers until user actively scrolls */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+}
+
+*::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 9999px;
+}
+
+html.is-scrolling,
+.is-scrolling {
+    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+}
+
+html.is-scrolling::-webkit-scrollbar-thumb,
+.is-scrolling::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.45);
+}
+
+html.is-scrolling::-webkit-scrollbar-thumb:hover,
+.is-scrolling::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.7);
+}
+
+html.dark.is-scrolling,
+html.dark .is-scrolling {
+    scrollbar-color: rgba(163, 163, 163, 0.4) transparent;
+}
+
+html.dark.is-scrolling::-webkit-scrollbar-thumb,
+html.dark .is-scrolling::-webkit-scrollbar-thumb {
+    background-color: rgba(163, 163, 163, 0.4);
+}
+
+html.dark.is-scrolling::-webkit-scrollbar-thumb:hover,
+html.dark .is-scrolling::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(163, 163, 163, 0.65);
 }

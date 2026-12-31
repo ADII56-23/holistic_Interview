@@ -52,7 +52,7 @@ const SiteFooter: React.FC<SiteFooterProps> = ({ onNavigate }) => {
             <ul className="space-y-2.5 text-sm text-slate-500">
               <li><a href={VIEW_SEO.role_selection.path} onClick={(e) => handleLink(e, 'role_selection')} className="hover:text-slate-900 transition-colors">Role Tracks</a></li>
               <li><a href={VIEW_SEO.resume_integration.path} onClick={(e) => handleLink(e, 'resume_integration')} className="hover:text-slate-900 transition-colors">Resume Analyzer</a></li>
-              <li><a href={VIEW_SEO.phone_interview.path} onClick={(e) => handleLink(e, 'phone_interview')} className="hover:text-slate-900 transition-colors">Phone Screen Coach</a></li>
+              <li><a href={VIEW_SEO.phone_interview.path} onClick={(e) => handleLink(e, 'phone_interview')} className="hover:text-slate-900 transition-colors">Interview Warm Up</a></li>
               <li><a href={VIEW_SEO.general_interview.path} onClick={(e) => handleLink(e, 'general_interview')} className="hover:text-slate-900 transition-colors">General Interview</a></li>
               <li><a href={VIEW_SEO.hirevue_interview.path} onClick={(e) => handleLink(e, 'hirevue_interview')} className="hover:text-slate-900 transition-colors">HireVue Practice</a></li>
             </ul>

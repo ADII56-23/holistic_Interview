@@ -31,7 +31,7 @@ const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
         </h1>
 
         <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-8">
-          We are still building this module. In the meantime, explore Phone Interview, Coding Copilot, or Role Guides.
+          We are still building this module. In the meantime, explore Interview Warm Up, Coding Copilot, or Role Guides.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">

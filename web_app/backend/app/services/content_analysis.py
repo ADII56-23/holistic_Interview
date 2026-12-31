@@ -913,7 +913,7 @@ Return strictly valid JSON:
             from langchain_core.prompts import ChatPromptTemplate
 
             prompt = ChatPromptTemplate.from_template("""
-            You are a professional AI Coding Copilot and Interview Mentor.
+            You are Ava, a supportive AI Coding Assistant and Interview Mentor.
             Candidate Role: {role}
             Target Language: {language}
             
